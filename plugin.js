@@ -1,10 +1,10 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "班务",
-  version: "0.1.1",
+  version: "0.1.2",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班务看板：公告、日程、任务、资料索引与共同记忆（只读版）。",
-  permissions: ["cloud:read", "storage", "ui", "css"],
+  permissions: ["cloud:read", "storage", "ui", "css", "cal:source"],
 };
 
 const PLUGIN_ID = manifest.id;
@@ -136,8 +136,10 @@ export default async function activate(ctx) {
 
   let rootEl = null;
   let unsubscribeTab = null;
+  let calendarDispose = null;
   let binding = null;
   let generation = 0;
+  const calendarListeners = new Set();
   const state = {
     loading: false,
     error: "",
@@ -433,6 +435,8 @@ export default async function activate(ctx) {
             category: String(obj.category || ""),
             organizer: String(obj.organizer || ""),
             description: String(obj.description || ""),
+            audience: obj.audience && typeof obj.audience === "object" ? obj.audience : null,
+            recurrence: obj.recurrence && typeof obj.recurrence === "object" ? obj.recurrence : null,
             file: e.name,
           };
         }),
@@ -508,6 +512,7 @@ export default async function activate(ctx) {
       state.error = "";
       state.loading = false;
       saveCache(data);
+      emitCalendarChange();
       render();
     } catch (e) {
       if (gen !== generation) return;
@@ -515,6 +520,153 @@ export default async function activate(ctx) {
       state.error = friendlyError(e);
       render();
     }
+  };
+
+  const parseYmdLocal = (s) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ""));
+    if (!m) return NaN;
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime();
+  };
+  const localYmd = (ms) => {
+    const d = new Date(ms);
+    const p = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  };
+  const parseRrule = (text) => {
+    const out = {};
+    for (const part of String(text || "").split(";")) {
+      const i = part.indexOf("=");
+      if (i > 0) out[part.slice(0, i).trim().toUpperCase()] = part.slice(i + 1).trim();
+    }
+    return out;
+  };
+  const expandEventOccurrences = (ev, fromMs, toMs) => {
+    const baseStart = Date.parse(String(ev.start || ""));
+    if (!Number.isFinite(baseStart)) return [];
+    const baseEndParsed = ev.end ? Date.parse(String(ev.end)) : NaN;
+    const baseEnd = Number.isFinite(baseEndParsed) && baseEndParsed > baseStart ? baseEndParsed : baseStart + 3600000;
+    const duration = baseEnd - baseStart;
+    if (!ev.allDay && baseStart <= toMs && baseEnd >= fromMs) {
+      const single = { startMs: baseStart, endMs: baseEnd };
+      if (!ev.recurrence || !ev.recurrence.rrule) return [single];
+      if (ev.recurrence.rrule && ev.recurrence.keepBase !== true) {
+        // 展开模式：仍把基准实例交由下方统一展开，避免重复
+      }
+    }
+    const rec = ev.recurrence;
+    if (!rec || !rec.rrule) return [];
+    const rule = parseRrule(rec.rrule);
+    const freq = String(rule.FREQ || "").toUpperCase();
+    const interval = Math.max(1, Number(rule.INTERVAL || 1) || 1);
+    const maxCount = rule.COUNT ? Math.max(1, Number(rule.COUNT) || 1) : 500;
+    const untilRaw = rule.UNTIL;
+    let until = Infinity;
+    if (untilRaw) {
+      const m = /^(\d{4})(\d{2})(\d{2})/.exec(untilRaw);
+      const t = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 23, 59, 59).getTime() : Date.parse(untilRaw);
+      if (Number.isFinite(t)) until = t;
+    }
+    const WD = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
+    const byday = rule.BYDAY ? rule.BYDAY.split(",").map((x) => WD[x.trim().toUpperCase().slice(-2)] ?? WD[x.trim().toUpperCase()]).filter((x) => Number.isFinite(x)) : null;
+    const exdates = new Set((Array.isArray(rec.exdates) ? rec.exdates : []).map((x) => String(x).slice(0, 10)));
+    const overrides = new Map((Array.isArray(rec.overrides) ? rec.overrides : []).map((o) => [String(o?.occurrence || "").slice(0, 10), o]));
+    const baseDay = new Date(baseStart);
+    baseDay.setHours(0, 0, 0, 0);
+    const baseDayStart = baseDay.getTime();
+    const timeOfDay = baseStart - baseDayStart;
+    const baseWeekday = new Date(baseStart).getDay();
+    const baseMonth = new Date(baseStart).getMonth();
+    const out = [];
+    let generated = 0;
+    let guard = 0;
+    const day = new Date(baseDay.getTime());
+    const maxDayMs = Math.min(toMs + duration, Number.isFinite(until) ? until + 86400000 : toMs + 86400000);
+    while (day.getTime() <= maxDayMs && generated < maxCount && guard < 4000) {
+      guard++;
+      let matches = false;
+      if (freq === "DAILY") {
+        const diff = Math.round((day.getTime() - baseDayStart) / 86400000);
+        matches = diff >= 0 && diff % interval === 0;
+      } else if (freq === "WEEKLY") {
+        const diffDays = Math.round((day.getTime() - baseDayStart) / 86400000);
+        const weekIdx = Math.floor(diffDays / 7);
+        const days = byday && byday.length ? byday : [baseWeekday];
+        matches = weekIdx >= 0 && weekIdx % interval === 0 && days.includes(day.getDay());
+      } else if (freq === "MONTHLY") {
+        matches = day.getDate() === new Date(baseStart).getDate() && (day.getMonth() - baseMonth) % interval === 0 && day.getTime() >= baseDayStart;
+      }
+      if (matches) {
+        const occStart = day.getTime() + timeOfDay;
+        if (occStart >= baseStart - 1000 && occStart <= until) {
+          const ymd = localYmd(occStart);
+          if (!exdates.has(ymd)) {
+            const ov = overrides.get(ymd);
+            if (!ov || ov.cancelled !== true) {
+              const os = ov?.start ? Date.parse(String(ov.start)) : occStart;
+              const oe = ov?.end ? Date.parse(String(ov.end)) : (Number.isFinite(os) ? os + duration : occStart + duration);
+              if (Number.isFinite(os) && Number.isFinite(oe) && os <= toMs && oe >= fromMs) out.push({ startMs: os, endMs: oe });
+            }
+          }
+          generated++;
+        }
+      }
+      day.setDate(day.getDate() + 1);
+    }
+    return out;
+  };
+  const eventVisibleTo = (ev, me) => {
+    const a = ev.audience;
+    if (!a || typeof a !== "object") return true;
+    const roles = Array.isArray(a.roles) ? a.roles.map(String) : [];
+    const members = Array.isArray(a.members) ? a.members.map(String) : [];
+    const exclude = Array.isArray(a.exclude) ? a.exclude.map(String) : [];
+    if (!roles.length && !members.length) return true;
+    if (roles.includes("*") || roles.includes("all")) return true;
+    if (me?.memberId && exclude.includes(me.memberId)) return false;
+    if (me?.registered) {
+      if (me.memberId && members.includes(me.memberId)) return true;
+      if ((me.roles || []).some((r) => roles.includes(String(r)))) return true;
+    }
+    return false;
+  };
+  const emitCalendarChange = () => {
+    for (const cb of [...calendarListeners]) {
+      try { cb(); } catch { /* ignore listener errors */ }
+    }
+  };
+  const getCalendarEvents = async (range) => {
+    if (!binding) loadBinding();
+    if (!binding) return [];
+    if (!state.data) {
+      loadCache();
+      if (!state.data) await loadData();
+    }
+    const d = state.data;
+    if (!d) return [];
+    const today = new Date();
+    const startYmd = range?.startYmd || localYmd(today.getTime());
+    const endYmd = range?.endYmd || localYmd(today.getTime() + 14 * 86400000);
+    const fromMs = parseYmdLocal(startYmd);
+    const toMs = parseYmdLocal(endYmd) + 86400000 - 1;
+    if (!Number.isFinite(fromMs) || !Number.isFinite(toMs)) return [];
+    const out = [];
+    for (const ev of d.events || []) {
+      if (!eventVisibleTo(ev, d.me)) continue;
+      for (const occ of expandEventOccurrences(ev, fromMs, toMs)) {
+        const noteParts = [ev.category, ev.description].filter(Boolean);
+        out.push({
+          uid: `class:${ev.id}:${occ.startMs}`,
+          title: ev.title,
+          start: new Date(occ.startMs).toISOString(),
+          end: new Date(occ.endMs).toISOString(),
+          allDay: ev.allDay === true,
+          location: ev.location || undefined,
+          note: noteParts.length ? noteParts.join(" · ") : undefined,
+          color: "#7c3aed",
+        });
+      }
+    }
+    return out;
   };
 
   const loadRepos = async () => {
@@ -749,6 +901,26 @@ export default async function activate(ctx) {
   });
   ctx.registerCss(CSS);
   unsubscribeTab = api.ui.onTabReady(TAB_PAGE, onTabReady);
+  if (typeof ctx.registerCalendarSource === "function") {
+    try {
+      calendarDispose = ctx.registerCalendarSource({
+        id: "class",
+        title: "班级日程",
+        color: "#7c3aed",
+        getEvents: (range) => getCalendarEvents(range),
+        refresh: async () => {
+          if (!binding) loadBinding();
+          if (binding) await loadData();
+        },
+        subscribeChange: (cb) => {
+          calendarListeners.add(cb);
+          return () => calendarListeners.delete(cb);
+        },
+      });
+    } catch (e) {
+      ctx.log?.("registerCalendarSource failed: " + (e?.message || e));
+    }
+  }
 
   const summary = () => {
     if (!binding) return { text: "尚未绑定班级资料库，请打开「班务」页面选择资料库。" };
@@ -796,6 +968,9 @@ export default async function activate(ctx) {
       generation++;
       unsubscribeTab?.();
       unsubscribeTab = null;
+      try { calendarDispose?.(); } catch { /* ignore */ }
+      calendarDispose = null;
+      calendarListeners.clear();
       rootEl = null;
     },
   };
