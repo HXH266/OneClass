@@ -151,6 +151,7 @@ export default async function activate(ctx) {
     materialsEntries: [],
     materialsLoading: false,
     materialsError: "",
+    uploading: false,
     preview: null,
   };
 
@@ -730,7 +731,7 @@ export default async function activate(ctx) {
       throw new Error("当前 OneTHU 版本缺少云盘写入接口，请更新应用");
     }
     const parentDir = joinRoot(binding.rootPath, relDir);
-    await api.cloud.mkdir(binding.repoId, parentDir);
+    if (parentDir !== "/") await api.cloud.mkdir(binding.repoId, parentDir);
     await api.cloud.writeText(binding.repoId, parentDir, fileName, String(content));
   };
   const deleteRecord = async (relPath) => {
@@ -1127,6 +1128,48 @@ export default async function activate(ctx) {
       state.error = friendlyError(e);
     }
     render();
+  };
+  const bytesToBase64 = (bytes) => {
+    let binary = "";
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+    }
+    return btoa(binary);
+  };
+  const uploadMaterials = async (fileList) => {
+    if (!can("resource.manage")) { state.error = "当前身份没有上传资料权限（resource.manage）"; render(); return; }
+    if (typeof api.cloud.uploadBytes !== "function") { state.error = "当前 OneTHU 版本缺少二进制上传接口，请更新应用"; render(); return; }
+    const filesArr = Array.from(fileList || []);
+    if (!filesArr.length) return;
+    state.uploading = true;
+    state.error = "";
+    state.notice = "";
+    render();
+    const parentDir = joinRoot(binding.rootPath, `materials${state.materialsPath === "/" ? "" : state.materialsPath}`);
+    const okNames = [];
+    const failed = [];
+    try {
+      await api.cloud.mkdir(binding.repoId, parentDir);
+      for (const file of filesArr) {
+        try {
+          if (file.size > 20 * 1024 * 1024) throw new Error("超过 20MB 上限");
+          const buf = await file.arrayBuffer();
+          const b64 = bytesToBase64(new Uint8Array(buf));
+          await api.cloud.uploadBytes(binding.repoId, parentDir, file.name, b64, true);
+          okNames.push(file.name);
+        } catch (e) {
+          failed.push(`${file.name}: ${friendlyError(e)}`);
+        }
+      }
+      state.notice = `上传完成：成功 ${okNames.length} 个${failed.length ? `，失败 ${failed.length} 个（${failed.join("；")}）` : ""}`;
+    } catch (e) {
+      state.error = friendlyError(e);
+    } finally {
+      state.uploading = false;
+      render();
+    }
+    if (okNames.length) await openMaterials(state.materialsPath);
   };
 
   /* ---------- 共同记忆 ---------- */
@@ -1529,7 +1572,19 @@ export default async function activate(ctx) {
       h("section", { class: "ca-section" },
         h("div", { class: "ca-section-head" },
           h("h2", {}, "资料库（materials）", h("span", { class: "ca-count", text: String(state.materialsEntries.length) })),
-          btn("刷新目录", () => void openMaterials(path), { small: true }),
+          h("div", { class: "ca-actions" },
+            can("resource.manage") ? h("label", { class: "ca-btn ca-small", style: "cursor:pointer" },
+              state.uploading ? "上传中…" : "上传文件",
+              h("input", {
+                type: "file",
+                multiple: true,
+                style: "display:none",
+                disabled: state.uploading,
+                onchange: (ev) => { const fs = ev.target?.files; if (fs && fs.length) void uploadMaterials(fs); ev.target.value = ""; },
+              }),
+            ) : null,
+            btn("刷新目录", () => void openMaterials(path), { small: true }),
+          ),
         ),
         h("div", { class: "ca-row" },
           parentPath != null ? btn("↑ 上级目录", () => void openMaterials(parentPath), { small: true }) : null,
