@@ -2,7 +2,7 @@
   "id": "onethu.class-affairs",
   "kind": "js",
   "name": "班务",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "author": "HXH266",
   "description": "基于清华云盘群组资料库的班务看板：公告、日程、任务、资料索引与共同记忆（只读版）。",
   "entry": "plugin.js",

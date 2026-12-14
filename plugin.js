@@ -1,7 +1,7 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "班务",
-  version: "0.1.0",
+  version: "0.1.1",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班务看板：公告、日程、任务、资料索引与共同记忆（只读版）。",
   permissions: ["cloud:read", "storage", "ui", "css"],
@@ -742,7 +742,9 @@ export default async function activate(ctx) {
 
   ctx.registerTab({
     id: "main",
-    title: "班务",
+    title: "班级",
+    primary: true,
+    order: 20,
     iconSvg: '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="12" height="11" rx="2"/><path d="M2 6.5h12M5 2v2.5M11 2v2.5M5 9.5h3M5 11.8h5"/></svg>',
   });
   ctx.registerCss(CSS);
