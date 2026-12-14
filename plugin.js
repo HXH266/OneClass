@@ -1,10 +1,10 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "班务",
-  version: "0.1.2",
+  version: "0.2.0",
   author: "HXH266",
-  description: "基于清华云盘群组资料库的班务看板：公告、日程、任务、资料索引与共同记忆（只读版）。",
-  permissions: ["cloud:read", "storage", "ui", "css", "cal:source"],
+  description: "基于清华云盘群组资料库的班级班务：公告、日程、任务、资料库、共同记忆、活动、会议与问卷外链，支持按角色注入 OneTHU 日历。",
+  permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
 };
 
 const PLUGIN_ID = manifest.id;
@@ -12,106 +12,100 @@ const TAB_PAGE = `plugin:${PLUGIN_ID}:main`;
 const KEY_BINDING = "binding";
 const KEY_CACHE = "cache";
 
+const DEFAULT_ROLES = {
+  counselor: {
+    label: "辅导员",
+    capabilities: ["announcement.publish", "calendar.manage", "task.manage", "resource.manage", "memory.publish", "activity.manage", "meeting.manage", "survey.manage", "member.manage", "role.manage"],
+  },
+  classLeader: {
+    label: "班长/团支书",
+    capabilities: ["announcement.publish", "calendar.manage", "task.manage", "duty.manage", "resource.manage", "memory.publish", "activity.manage", "meeting.manage", "survey.manage", "member.manage", "role.manage"],
+  },
+  committee: {
+    label: "班委",
+    capabilities: ["announcement.publish", "calendar.manage", "task.manage", "resource.manage", "memory.publish", "activity.manage", "meeting.manage", "survey.manage"],
+  },
+  member: { label: "同学", capabilities: [] },
+};
+
+const WORKSPACE_DIRS = [
+  "meta", "meta/members", "announcements",
+  "calendar", "calendar/terms", "calendar/events", "calendar/responses",
+  "tasks", "duty",
+  "resources", "resources/index", "materials",
+  "memory", "memory/entries", "memory/pages", "memory/albums",
+  "activities", "meetings", "surveys",
+  "assets", "comments", "audit", "incoming",
+];
+
 const CSS = `
 [data-plg="onethu.class-affairs"] .ca-root {
   --ca-radius: 12px;
-  padding: 18px 20px 28px;
-  color: var(--text-1, #1f2328);
-  font-size: 14px;
-  line-height: 1.55;
-  box-sizing: border-box;
+  padding: 18px 20px 28px; color: var(--text-1, #1f2328); font-size: 14px; line-height: 1.55; box-sizing: border-box;
 }
 [data-plg="onethu.class-affairs"] .ca-root * { box-sizing: border-box; }
-[data-plg="onethu.class-affairs"] .ca-head {
-  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-  margin-bottom: 14px;
-}
+[data-plg="onethu.class-affairs"] .ca-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
 [data-plg="onethu.class-affairs"] .ca-title { font-size: 20px; font-weight: 700; }
 [data-plg="onethu.class-affairs"] .ca-meta { margin-top: 2px; color: var(--text-2, #57606a); font-size: 12.5px; }
-[data-plg="onethu.class-affairs"] .ca-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+[data-plg="onethu.class-affairs"] .ca-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 [data-plg="onethu.class-affairs"] .ca-btn {
   appearance: none; border: 1px solid var(--border, #d0d7de); background: var(--surface, #fff);
-  color: var(--text-1, #1f2328); border-radius: 8px; padding: 6px 12px; font-size: 13px;
-  cursor: pointer; transition: background .15s;
+  color: var(--text-1, #1f2328); border-radius: 8px; padding: 6px 12px; font-size: 13px; cursor: pointer;
 }
 [data-plg="onethu.class-affairs"] .ca-btn:hover { background: var(--hover, rgba(127,127,127,.12)); }
 [data-plg="onethu.class-affairs"] .ca-btn:disabled { opacity: .55; cursor: default; }
-[data-plg="onethu.class-affairs"] .ca-btn.ca-primary {
-  background: var(--primary, #1f6feb); border-color: var(--primary, #1f6feb); color: var(--on-primary, #fff);
+[data-plg="onethu.class-affairs"] .ca-btn.ca-primary { background: var(--primary, #1f6feb); border-color: var(--primary, #1f6feb); color: var(--on-primary, #fff); }
+[data-plg="onethu.class-affairs"] .ca-btn.ca-small { padding: 3px 8px; font-size: 12px; border-radius: 6px; }
+[data-plg="onethu.class-affairs"] .ca-btn.ca-danger { border-color: var(--red, #d1242f); color: var(--red, #b42318); }
+[data-plg="onethu.class-affairs"] .ca-nav { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--border-soft, #e5e7eb); }
+[data-plg="onethu.class-affairs"] .ca-nav-btn {
+  appearance: none; border: 1px solid transparent; background: transparent; color: var(--text-2, #57606a);
+  border-radius: 999px; padding: 5px 12px; font-size: 13px; cursor: pointer;
 }
-[data-plg="onethu.class-affairs"] .ca-banner {
-  border: 1px solid var(--border, #d0d7de); background: var(--surface-2, #f6f8fa);
-  border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px;
-}
-[data-plg="onethu.class-affairs"] .ca-banner.ca-error {
-  border-color: var(--red, #d1242f); color: var(--red, #b42318);
-  background: var(--red-soft, rgba(209,36,47,.06));
-}
-[data-plg="onethu.class-affairs"] .ca-banner.ca-warn {
-  border-color: var(--amber, #9a6700); color: var(--amber, #7a4b00);
-  background: var(--amber-soft, rgba(154,103,0,.06));
-}
-[data-plg="onethu.class-affairs"] .ca-stats {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-bottom: 18px;
-}
-[data-plg="onethu.class-affairs"] .ca-stat {
-  border: 1px solid var(--border-soft, #e5e7eb); background: var(--surface, #fff);
-  border-radius: var(--ca-radius); padding: 10px 12px;
-}
+[data-plg="onethu.class-affairs"] .ca-nav-btn:hover { background: var(--hover, rgba(127,127,127,.10)); }
+[data-plg="onethu.class-affairs"] .ca-nav-btn.is-active { background: var(--primary, #1f6feb); color: var(--on-primary, #fff); }
+[data-plg="onethu.class-affairs"] .ca-banner { border: 1px solid var(--border, #d0d7de); background: var(--surface-2, #f6f8fa); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; white-space: pre-wrap; }
+[data-plg="onethu.class-affairs"] .ca-banner.ca-error { border-color: var(--red, #d1242f); color: var(--red, #b42318); background: var(--red-soft, rgba(209,36,47,.06)); }
+[data-plg="onethu.class-affairs"] .ca-banner.ca-warn { border-color: var(--amber, #9a6700); color: var(--amber, #7a4b00); background: var(--amber-soft, rgba(154,103,0,.06)); }
+[data-plg="onethu.class-affairs"] .ca-banner.ca-ok { border-color: var(--green, #1a7f37); color: var(--green, #116329); background: var(--green-soft, rgba(26,127,55,.06)); }
+[data-plg="onethu.class-affairs"] .ca-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-bottom: 18px; }
+[data-plg="onethu.class-affairs"] .ca-stat { border: 1px solid var(--border-soft, #e5e7eb); background: var(--surface, #fff); border-radius: var(--ca-radius); padding: 10px 12px; }
 [data-plg="onethu.class-affairs"] .ca-stat-num { font-size: 20px; font-weight: 700; line-height: 1.2; }
 [data-plg="onethu.class-affairs"] .ca-stat-label { font-size: 12px; color: var(--text-2, #57606a); margin-top: 2px; }
-[data-plg="onethu.class-affairs"] .ca-section { margin-top: 20px; }
-[data-plg="onethu.class-affairs"] .ca-section h2 {
-  font-size: 15px; font-weight: 650; margin: 0 0 8px; display: flex; align-items: center; gap: 6px;
-}
-[data-plg="onethu.class-affairs"] .ca-count {
-  font-size: 11.5px; font-weight: 500; color: var(--text-3, #6e7781);
-  background: var(--surface-2, #f3f4f6); border-radius: 999px; padding: 1px 8px;
-}
+[data-plg="onethu.class-affairs"] .ca-section { margin-top: 16px; }
+[data-plg="onethu.class-affairs"] .ca-section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+[data-plg="onethu.class-affairs"] .ca-section h2 { font-size: 15px; font-weight: 650; margin: 0; display: flex; align-items: center; gap: 6px; }
+[data-plg="onethu.class-affairs"] .ca-count { font-size: 11.5px; font-weight: 500; color: var(--text-3, #6e7781); background: var(--surface-2, #f3f4f6); border-radius: 999px; padding: 1px 8px; }
 [data-plg="onethu.class-affairs"] .ca-cards { display: grid; gap: 10px; }
-[data-plg="onethu.class-affairs"] .ca-card {
-  border: 1px solid var(--border-soft, #e5e7eb); background: var(--surface, #fff);
-  border-radius: var(--ca-radius); padding: 12px 14px;
-}
+[data-plg="onethu.class-affairs"] .ca-card { border: 1px solid var(--border-soft, #e5e7eb); background: var(--surface, #fff); border-radius: var(--ca-radius); padding: 12px 14px; }
 [data-plg="onethu.class-affairs"] .ca-card.ca-muted { opacity: .68; }
 [data-plg="onethu.class-affairs"] .ca-card-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 [data-plg="onethu.class-affairs"] .ca-card-title { font-size: 14px; font-weight: 650; margin: 0; }
+[data-plg="onethu.class-affairs"] .ca-card-actions { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
 [data-plg="onethu.class-affairs"] .ca-sub { margin-top: 3px; color: var(--text-2, #57606a); font-size: 12px; }
 [data-plg="onethu.class-affairs"] .ca-body { margin-top: 7px; white-space: pre-wrap; word-break: break-word; color: var(--text-1, #1f2328); }
-[data-plg="onethu.class-affairs"] .ca-tag {
-  display: inline-block; font-size: 11px; line-height: 1.5; padding: 1px 7px; border-radius: 999px;
-  border: 1px solid var(--border, #d0d7de); color: var(--text-2, #57606a); background: var(--surface-2, #f6f8fa);
-}
-[data-plg="onethu.class-affairs"] .ca-tag.ca-pin {
-  border-color: var(--primary, #1f6feb); color: var(--primary, #1f6feb);
-  background: var(--primary-soft, rgba(31,111,235,.08));
-}
-[data-plg="onethu.class-affairs"] .ca-tag.ca-due {
-  border-color: var(--amber, #9a6700); color: var(--amber, #7a4b00);
-  background: var(--amber-soft, rgba(154,103,0,.08));
-}
-[data-plg="onethu.class-affairs"] .ca-empty {
-  border: 1px dashed var(--border, #d0d7de); border-radius: var(--ca-radius);
-  padding: 14px; text-align: center; color: var(--text-3, #6e7781); font-size: 13px;
-}
-[data-plg="onethu.class-affairs"] .ca-setup {
-  border: 1px solid var(--border-soft, #e5e7eb); background: var(--surface, #fff);
-  border-radius: var(--ca-radius); padding: 16px;
-}
+[data-plg="onethu.class-affairs"] .ca-tag { display: inline-block; font-size: 11px; line-height: 1.5; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border, #d0d7de); color: var(--text-2, #57606a); background: var(--surface-2, #f6f8fa); }
+[data-plg="onethu.class-affairs"] .ca-tag.ca-pin { border-color: var(--primary, #1f6feb); color: var(--primary, #1f6feb); background: var(--primary-soft, rgba(31,111,235,.08)); }
+[data-plg="onethu.class-affairs"] .ca-tag.ca-due { border-color: var(--amber, #9a6700); color: var(--amber, #7a4b00); background: var(--amber-soft, rgba(154,103,0,.08)); }
+[data-plg="onethu.class-affairs"] .ca-empty { border: 1px dashed var(--border, #d0d7de); border-radius: var(--ca-radius); padding: 14px; text-align: center; color: var(--text-3, #6e7781); font-size: 13px; }
+[data-plg="onethu.class-affairs"] .ca-setup { border: 1px solid var(--border-soft, #e5e7eb); background: var(--surface, #fff); border-radius: var(--ca-radius); padding: 16px; }
 [data-plg="onethu.class-affairs"] .ca-setup h2 { margin: 0 0 4px; font-size: 16px; }
 [data-plg="onethu.class-affairs"] .ca-setup p { margin: 0 0 12px; color: var(--text-2, #57606a); font-size: 13px; }
-[data-plg="onethu.class-affairs"] .ca-repos { display: grid; gap: 8px; }
-[data-plg="onethu.class-affairs"] .ca-repo {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  width: 100%; text-align: left; border: 1px solid var(--border-soft, #e5e7eb);
-  background: var(--surface, #fff); border-radius: 10px; padding: 10px 12px; cursor: pointer;
-  color: inherit; font: inherit;
-}
+[data-plg="onethu.class-affairs"] .ca-idbox { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--surface-2, #f6f8fa); border: 1px solid var(--border-soft, #e5e7eb); border-radius: 8px; padding: 8px 10px; margin: 8px 0 12px; font-size: 12px; word-break: break-all; }
+[data-plg="onethu.class-affairs"] .ca-idbox code { font-family: var(--font-mono, monospace); }
+[data-plg="onethu.class-affairs"] .ca-repos { display: grid; gap: 8px; margin-top: 10px; }
+[data-plg="onethu.class-affairs"] .ca-repo { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; text-align: left; border: 1px solid var(--border-soft, #e5e7eb); background: var(--surface, #fff); border-radius: 10px; padding: 10px 12px; cursor: pointer; color: inherit; font: inherit; }
 [data-plg="onethu.class-affairs"] .ca-repo:hover { border-color: var(--primary, #1f6feb); background: var(--hover, rgba(127,127,127,.06)); }
 [data-plg="onethu.class-affairs"] .ca-repo-name { font-weight: 600; }
 [data-plg="onethu.class-affairs"] .ca-repo-sub { font-size: 12px; color: var(--text-2, #57606a); margin-top: 2px; }
 [data-plg="onethu.class-affairs"] .ca-loading { color: var(--text-2, #57606a); padding: 12px 2px; }
 [data-plg="onethu.class-affairs"] .ca-foot { margin-top: 18px; color: var(--text-3, #6e7781); font-size: 12px; }
+[data-plg="onethu.class-affairs"] .ca-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+[data-plg="onethu.class-affairs"] .ca-pre { white-space: pre-wrap; word-break: break-word; background: var(--surface-2, #f6f8fa); border: 1px solid var(--border-soft, #e5e7eb); border-radius: 8px; padding: 10px 12px; font-size: 13px; max-height: 360px; overflow: auto; }
+[data-plg="onethu.class-affairs"] .ca-link { color: var(--primary, #1f6feb); word-break: break-all; }
+[data-plg="onethu.class-affairs"] .ca-file-row { display: flex; align-items: center; gap: 8px; justify-content: space-between; padding: 7px 10px; border: 1px solid var(--border-soft, #e5e7eb); border-radius: 8px; background: var(--surface, #fff); margin-bottom: 6px; }
+[data-plg="onethu.class-affairs"] .ca-file-btn { appearance: none; border: none; background: transparent; color: inherit; cursor: pointer; font: inherit; text-align: left; padding: 0; flex: 1; }
+[data-plg="onethu.class-affairs"] .ca-muted { color: var(--text-3, #6e7781); }
 `;
 
 export default async function activate(ctx) {
@@ -142,25 +136,34 @@ export default async function activate(ctx) {
   const calendarListeners = new Set();
   const state = {
     loading: false,
+    busy: false,
     error: "",
+    notice: "",
     data: null,
     lastSyncAt: 0,
+    account: null,
+    tab: "overview",
     repos: [],
     reposLoaded: false,
     reposLoading: false,
     reposError: "",
+    materialsPath: "/",
+    materialsEntries: [],
+    materialsLoading: false,
+    materialsError: "",
+    preview: null,
   };
 
   const safeGet = (key, fallback = null) => {
     try { const v = api.storage.get(key); return v == null ? fallback : v; } catch { return fallback; }
   };
   const safeSet = (key, value) => {
-    try { api.storage.set(key, value); } catch { /* 插件存储不可用时忽略 */ }
+    try { api.storage.set(key, value); } catch { /* ignore */ }
   };
   const safeRemove = (key) => {
     try { api.storage.remove(key); } catch { /* ignore */ }
   };
-
+  const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
   const normalizeRoot = (p) => {
     let s = String(p ?? "/").trim();
     if (!s.startsWith("/")) s = `/${s}`;
@@ -173,6 +176,8 @@ export default async function activate(ctx) {
     const x = String(rel ?? "").replace(/^\/+/, "");
     return r === "/" ? `/${x}` : `${r}/${x}`;
   };
+  const pad = (n) => String(n).padStart(2, "0");
+  const todayYmd = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
   const fmtDateTime = (value) => {
     if (!value) return "";
     const d = new Date(value);
@@ -197,6 +202,13 @@ export default async function activate(ctx) {
     const s = String(text ?? "").replace(/\s+/g, " ").trim();
     return s.length > n ? `${s.slice(0, n)}…` : s;
   };
+  const friendlyError = (e) => {
+    const msg = String(e?.message ?? e ?? "未知错误");
+    if (/token|云盘|cloud|授权/i.test(msg)) {
+      return `${msg}（请确认已在 OneTHU 中配置清华云盘 API Token 并同意云盘访问）`;
+    }
+    return msg;
+  };
   const parseFrontmatter = (text) => {
     const s = String(text ?? "").replace(/\r\n/g, "\n");
     if (!s.startsWith("---\n")) return { meta: {}, body: s };
@@ -210,9 +222,7 @@ export default async function activate(ctx) {
       if (idx <= 0) continue;
       const key = line.slice(0, idx).trim();
       let val = line.slice(idx + 1).trim();
-      if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
-        val = val.slice(1, -1);
-      }
+      if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) val = val.slice(1, -1);
       if (val === "true") meta[key] = true;
       else if (val === "false") meta[key] = false;
       else if (val.startsWith("[") && val.endsWith("]")) {
@@ -220,6 +230,18 @@ export default async function activate(ctx) {
       } else meta[key] = val;
     }
     return { meta, body };
+  };
+  const buildMarkdown = (meta, body) => {
+    const lines = ["---"];
+    for (const [k, v] of Object.entries(meta || {})) {
+      let s;
+      if (Array.isArray(v)) s = `[${v.map((x) => String(x).replace(/"/g, "'")).map((x) => `"${x}"`).join(", ")}]`;
+      else if (typeof v === "boolean") s = String(v);
+      else s = `"${String(v ?? "").replace(/"/g, "'").replace(/\n/g, " ")}"`;
+      lines.push(`${k}: ${s}`);
+    }
+    lines.push("---", "", String(body ?? ""));
+    return lines.join("\n");
   };
   const parseRoleDefs = (raw) => {
     const out = {};
@@ -229,20 +251,14 @@ export default async function activate(ctx) {
     for (const [key, def] of Object.entries(src)) {
       if (!def || typeof def !== "object" || Array.isArray(def)) continue;
       if (!("label" in def) && !("capabilities" in def)) continue;
-      out[key] = {
-        label: String(def.label || key),
-        capabilities: Array.isArray(def.capabilities) ? def.capabilities.map(String) : [],
-      };
+      out[key] = { label: String(def.label || key), capabilities: Array.isArray(def.capabilities) ? def.capabilities.map(String) : [] };
     }
     return out;
   };
   const normalizeMember = (obj, fallbackId) => {
     if (!obj || typeof obj !== "object") return null;
     const roleList = Array.isArray(obj.roles) ? obj.roles : obj.role ? [obj.role] : [];
-    const roles = roleList
-      .map((r) => (typeof r === "string" ? r : String(r?.role || r?.id || "")))
-      .map((r) => r.trim())
-      .filter(Boolean);
+    const roles = roleList.map((r) => (typeof r === "string" ? r : String(r?.role || r?.id || ""))).map((r) => r.trim()).filter(Boolean);
     return {
       id: String(obj.id || fallbackId || ""),
       displayName: String(obj.displayName || obj.name || ""),
@@ -253,33 +269,27 @@ export default async function activate(ctx) {
   };
   const resolveMe = (account, members, roleDefs) => {
     const email = String(account?.email ?? "").trim();
-    let matched = null;
-    if (email) {
-      matched = members.find((m) => m.accountId === email || m.accountIds.includes(email)) ?? null;
-    }
-    const fallbackMember = roleDefs.member ? "member" : "";
+    const matched = email ? members.find((m) => m.accountId === email || m.accountIds.includes(email)) : null;
     if (!matched) {
-      return {
-        memberId: "",
-        displayName: String(account?.name ?? ""),
-        roles: [],
-        roleLabels: ["未登记成员"],
-        capabilities: [],
-        registered: false,
-      };
+      return { memberId: "", displayName: String(account?.name ?? ""), roles: [], roleLabels: ["未登记成员"], capabilities: [], registered: false };
     }
-    const roles = matched.roles.length ? matched.roles : (fallbackMember ? [fallbackMember] : []);
+    const roles = matched.roles.length ? matched.roles : (roleDefs.member ? ["member"] : []);
     const labels = roles.map((r) => roleDefs[r]?.label || r);
     const capabilities = [...new Set(roles.filter((r) => roleDefs[r]).flatMap((r) => roleDefs[r].capabilities))];
+    return { memberId: matched.id, displayName: matched.displayName || String(account?.name ?? ""), roles, roleLabels: labels, capabilities, registered: true };
+  };
+  const normalizeBinding = (raw) => {
+    if (!raw || typeof raw.repoId !== "string" || !raw.repoId.trim()) return null;
     return {
-      memberId: matched.id,
-      displayName: matched.displayName || String(account?.name ?? ""),
-      roles,
-      roleLabels: labels,
-      capabilities,
-      registered: true,
+      repoId: raw.repoId.trim(),
+      repoName: String(raw.repoName ?? ""),
+      rootPath: normalizeRoot(raw.rootPath ?? "/"),
+      groupId: raw.groupId != null && Number.isFinite(Number(raw.groupId)) ? Number(raw.groupId) : undefined,
     };
   };
+  const loadBinding = () => { binding = normalizeBinding(safeGet(KEY_BINDING)); };
+  const can = (cap) => !!state.data?.me?.capabilities?.includes(cap);
+
   const mapLimit = async (items, limit, fn) => {
     const out = new Array(items.length);
     let index = 0;
@@ -293,36 +303,22 @@ export default async function activate(ctx) {
     await Promise.all(workers);
     return out;
   };
-  const friendlyError = (e) => {
-    const msg = String(e?.message ?? e ?? "未知错误");
-    if (/token|云盘|cloud|授权/i.test(msg)) {
-      return `${msg}（请确认已在 OneTHU 中配置清华云盘 API Token 并同意云盘访问）`;
-    }
-    return msg;
-  };
-  const normalizeBinding = (raw) => {
-    if (!raw || typeof raw.repoId !== "string" || !raw.repoId.trim()) return null;
-    return {
-      repoId: raw.repoId.trim(),
-      repoName: String(raw.repoName ?? ""),
-      rootPath: normalizeRoot(raw.rootPath ?? "/"),
-    };
-  };
-  const loadBinding = () => {
-    binding = normalizeBinding(safeGet(KEY_BINDING));
-  };
+
   const loadCache = () => {
     if (!binding || state.data) return;
     const cached = safeGet(KEY_CACHE);
     if (!cached || cached.repoId !== binding.repoId || normalizeRoot(cached.rootPath) !== binding.rootPath) return;
     const data = cached.data;
     if (!data || typeof data !== "object") return;
+    for (const k of ["announcements", "events", "tasks", "resources", "memories", "activities", "meetings", "surveys", "members"]) {
+      if (!Array.isArray(data[k])) data[k] = [];
+    }
     state.data = data;
     state.lastSyncAt = Number(data.syncedAt ?? cached.savedAt ?? 0);
   };
   const saveCache = (data) => {
     if (!binding) return;
-    const trim = (s, n = 1200) => String(s ?? "").slice(0, n);
+    const trim = (s, n = 1000) => String(s ?? "").slice(0, n);
     const compact = {
       classInfo: data.classInfo,
       classError: data.classError,
@@ -332,9 +328,14 @@ export default async function activate(ctx) {
       tasks: data.tasks,
       resources: data.resources,
       memories: data.memories.map((m) => ({ ...m, body: trim(m.body) })),
+      activities: data.activities,
+      meetings: data.meetings,
+      surveys: data.surveys,
       me: data.me,
       accountName: data.accountName,
       memberCount: data.members.length,
+      members: data.members,
+      roles: data.roles,
       syncedAt: data.syncedAt,
       root: data.root,
     };
@@ -342,16 +343,10 @@ export default async function activate(ctx) {
   };
 
   const readCloudText = async (rel, maxBytes = 1024 * 1024) => {
-    const path = joinRoot(binding.rootPath, rel);
-    return await api.cloud.readText(binding.repoId, path, maxBytes);
+    return await api.cloud.readText(binding.repoId, joinRoot(binding.rootPath, rel), maxBytes);
   };
   const listCloudDir = async (rel) => {
-    const path = joinRoot(binding.rootPath, rel);
-    try {
-      return await api.cloud.list(binding.repoId, path);
-    } catch {
-      return [];
-    }
+    try { return await api.cloud.list(binding.repoId, joinRoot(binding.rootPath, rel)); } catch { return []; }
   };
 
   const loadData = async () => {
@@ -370,22 +365,20 @@ export default async function activate(ctx) {
       } catch (e) {
         classError = friendlyError(e);
       }
-      const dirs = ["announcements", "calendar/events", "tasks", "resources/index", "memory/entries", "meta/members"];
+      const dirs = ["announcements", "calendar/events", "tasks", "resources/index", "memory/entries", "meta/members", "activities", "meetings", "surveys"];
       const lists = await Promise.all(dirs.map((d) => listCloudDir(d)));
       const issues = [];
       let roleDefs = {};
       try {
         const rolesRaw = await api.cloud.readText(current.repoId, joinRoot(current.rootPath, "meta/roles.json"), 256 * 1024);
         roleDefs = parseRoleDefs(JSON.parse(rolesRaw));
-      } catch {
-        roleDefs = {};
-      }
+      } catch { roleDefs = {}; }
+      if (!Object.keys(roleDefs).length) roleDefs = { ...DEFAULT_ROLES };
       let account = null;
       try {
         account = await api.cloud.account();
-      } catch {
-        account = null;
-      }
+        state.account = account;
+      } catch { account = null; }
       const readJsonFile = async (rel, entry) => {
         try {
           const raw = await readCloudText(`${rel}/${entry.name}`);
@@ -406,12 +399,14 @@ export default async function activate(ctx) {
           return null;
         }
       };
-      const [announcements, events, tasks, resources, memories, membersRaw] = await Promise.all([
+      const metaOfEntry = (e) => ({ file: e.name, fileId: e.id ?? "", permission: e.permission ?? "" });
+      const [announcements, events, tasks, resources, memories, membersRaw, activities, meetings, surveys] = await Promise.all([
         mapLimit(lists[0].filter((e) => e.kind === "file" && /\.md$/i.test(e.name)), 6, async (e) => {
           const parsed = await readMarkdownFile("announcements", e);
           if (!parsed) return null;
           const meta = parsed.meta || {};
           return {
+            ...metaOfEntry(e),
             id: String(meta.id || e.name.replace(/\.md$/i, "")),
             title: String(meta.title || e.name),
             date: String(meta.date || ""),
@@ -419,13 +414,13 @@ export default async function activate(ctx) {
             tags: Array.isArray(meta.tags) ? meta.tags : [],
             pinned: meta.pinned === true,
             body: parsed.body || "",
-            file: e.name,
           };
         }),
         mapLimit(lists[1].filter((e) => e.kind === "file" && /\.json$/i.test(e.name)), 6, async (e) => {
           const obj = await readJsonFile("calendar/events", e);
           if (!obj || obj.deleted === true) return null;
           return {
+            ...metaOfEntry(e),
             id: String(obj.id || e.name.replace(/\.json$/i, "")),
             title: String(obj.title || e.name),
             start: String(obj.start || ""),
@@ -437,19 +432,25 @@ export default async function activate(ctx) {
             description: String(obj.description || ""),
             audience: obj.audience && typeof obj.audience === "object" ? obj.audience : null,
             recurrence: obj.recurrence && typeof obj.recurrence === "object" ? obj.recurrence : null,
-            file: e.name,
+            activityId: obj.activityId ? String(obj.activityId) : "",
+            revision: Number(obj.revision) || 0,
           };
         }),
         mapLimit(lists[2].filter((e) => e.kind === "file" && /\.json$/i.test(e.name)), 6, async (e) => {
           const obj = await readJsonFile("tasks", e);
           if (!obj || obj.deleted === true) return null;
           return {
+            ...metaOfEntry(e),
             id: String(obj.id || e.name.replace(/\.json$/i, "")),
             title: String(obj.title || e.name),
             status: String(obj.status || "open"),
             due: String(obj.due || ""),
             assignees: Array.isArray(obj.assignees) ? obj.assignees.map(String) : [],
-            file: e.name,
+            description: String(obj.description || ""),
+            createdBy: String(obj.createdBy || ""),
+            source: obj.source && typeof obj.source === "object" ? obj.source : null,
+            activityId: obj.activityId ? String(obj.activityId) : "",
+            revision: Number(obj.revision) || 0,
           };
         }),
         mapLimit(lists[3].filter((e) => e.kind === "file" && /\.json$/i.test(e.name)), 6, async (e) => {
@@ -457,15 +458,19 @@ export default async function activate(ctx) {
           if (!obj || obj.deleted === true) return null;
           const storage = obj.storage && typeof obj.storage === "object" ? obj.storage : {};
           return {
+            ...metaOfEntry(e),
             id: String(obj.id || e.name.replace(/\.json$/i, "")),
             title: String(obj.title || e.name),
             description: String(obj.description || ""),
             course: String(obj.course || ""),
             kind: String(obj.kind || ""),
             tags: Array.isArray(obj.tags) ? obj.tags.map(String) : [],
-            library: String(storage.library || ""),
+            library: String(storage.library || "materials"),
             path: String(storage.path || ""),
-            file: e.name,
+            uploader: String(obj.uploader || ""),
+            createdAt: String(obj.createdAt || ""),
+            activityId: obj.activityId ? String(obj.activityId) : "",
+            revision: Number(obj.revision) || 0,
           };
         }),
         mapLimit(lists[4].filter((e) => e.kind === "file" && /\.md$/i.test(e.name)), 6, async (e) => {
@@ -473,18 +478,69 @@ export default async function activate(ctx) {
           if (!parsed) return null;
           const meta = parsed.meta || {};
           return {
+            ...metaOfEntry(e),
             id: String(meta.id || e.name.replace(/\.md$/i, "")),
             title: String(meta.title || e.name),
             date: String(meta.date || ""),
             author: String(meta.author || ""),
             tags: Array.isArray(meta.tags) ? meta.tags : [],
             body: parsed.body || "",
-            file: e.name,
+            activityId: meta.activityId ? String(meta.activityId) : "",
           };
         }),
         mapLimit(lists[5].filter((e) => e.kind === "file" && /\.json$/i.test(e.name)), 6, async (e) => {
           const obj = await readJsonFile("meta/members", e);
-          return normalizeMember(obj, e.name.replace(/\.json$/i, ""));
+          const m = normalizeMember(obj, e.name.replace(/\.json$/i, ""));
+          return m ? { ...m, file: e.name, fileId: e.id ?? "" } : null;
+        }),
+        mapLimit(lists[6].filter((e) => e.kind === "file" && /\.json$/i.test(e.name)), 6, async (e) => {
+          const obj = await readJsonFile("activities", e);
+          if (!obj || obj.deleted === true) return null;
+          return {
+            ...metaOfEntry(e),
+            id: String(obj.id || e.name.replace(/\.json$/i, "")),
+            title: String(obj.title || e.name),
+            date: String(obj.date || ""),
+            status: String(obj.status || "planned"),
+            eventId: String(obj.eventId || ""),
+            memoryIds: Array.isArray(obj.memoryIds) ? obj.memoryIds.map(String) : [],
+            resourceIds: Array.isArray(obj.resourceIds) ? obj.resourceIds.map(String) : [],
+            summary: String(obj.summary || ""),
+            organizer: String(obj.organizer || ""),
+            createdAt: String(obj.createdAt || ""),
+            revision: Number(obj.revision) || 0,
+          };
+        }),
+        mapLimit(lists[7].filter((e) => e.kind === "file" && /\.json$/i.test(e.name)), 6, async (e) => {
+          const obj = await readJsonFile("meetings", e);
+          if (!obj || obj.deleted === true) return null;
+          return {
+            ...metaOfEntry(e),
+            id: String(obj.id || e.name.replace(/\.json$/i, "")),
+            title: String(obj.title || e.name),
+            date: String(obj.date || ""),
+            attendees: Array.isArray(obj.attendees) ? obj.attendees.map(String) : [],
+            agenda: Array.isArray(obj.agenda) ? obj.agenda : [],
+            actionItems: Array.isArray(obj.actionItems) ? obj.actionItems : [],
+            minutes: String(obj.minutes || ""),
+            revision: Number(obj.revision) || 0,
+          };
+        }),
+        mapLimit(lists[8].filter((e) => e.kind === "file" && /\.json$/i.test(e.name)), 6, async (e) => {
+          const obj = await readJsonFile("surveys", e);
+          if (!obj || obj.deleted === true) return null;
+          return {
+            ...metaOfEntry(e),
+            id: String(obj.id || e.name.replace(/\.json$/i, "")),
+            title: String(obj.title || e.name),
+            url: String(obj.url || ""),
+            deadline: String(obj.deadline || ""),
+            eventId: String(obj.eventId || ""),
+            activityId: String(obj.activityId || ""),
+            description: String(obj.description || ""),
+            status: String(obj.status || "open"),
+            revision: Number(obj.revision) || 0,
+          };
         }),
       ]);
       if (gen !== generation || binding?.repoId !== current.repoId) return;
@@ -501,6 +557,9 @@ export default async function activate(ctx) {
         tasks: clean(tasks).sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999")),
         resources: clean(resources).sort((a, b) => String(a.title).localeCompare(String(b.title), "zh-CN")),
         memories: clean(memories).sort((a, b) => String(b.date).localeCompare(String(a.date))),
+        activities: clean(activities).sort((a, b) => String(b.date).localeCompare(String(a.date))),
+        meetings: clean(meetings).sort((a, b) => String(b.date).localeCompare(String(a.date))),
+        surveys: clean(surveys).sort((a, b) => String(b.deadline).localeCompare(String(a.deadline))),
         members,
         roles: roleDefs,
         me,
@@ -525,12 +584,11 @@ export default async function activate(ctx) {
   const parseYmdLocal = (s) => {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ""));
     if (!m) return NaN;
-    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime();
+    return new Date(Number(m[1] ?? 0), Number(m[2] ?? 1) - 1, Number(m[3] ?? 1)).getTime();
   };
   const localYmd = (ms) => {
     const d = new Date(ms);
-    const p = (n) => String(n).padStart(2, "0");
-    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   };
   const parseRrule = (text) => {
     const out = {};
@@ -546,28 +604,24 @@ export default async function activate(ctx) {
     const baseEndParsed = ev.end ? Date.parse(String(ev.end)) : NaN;
     const baseEnd = Number.isFinite(baseEndParsed) && baseEndParsed > baseStart ? baseEndParsed : baseStart + 3600000;
     const duration = baseEnd - baseStart;
-    if (!ev.allDay && baseStart <= toMs && baseEnd >= fromMs) {
-      const single = { startMs: baseStart, endMs: baseEnd };
-      if (!ev.recurrence || !ev.recurrence.rrule) return [single];
-      if (ev.recurrence.rrule && ev.recurrence.keepBase !== true) {
-        // 展开模式：仍把基准实例交由下方统一展开，避免重复
-      }
-    }
     const rec = ev.recurrence;
-    if (!rec || !rec.rrule) return [];
+    if (!rec || !rec.rrule) {
+      return baseStart <= toMs && baseEnd >= fromMs ? [{ startMs: baseStart, endMs: baseEnd }] : [];
+    }
     const rule = parseRrule(rec.rrule);
     const freq = String(rule.FREQ || "").toUpperCase();
     const interval = Math.max(1, Number(rule.INTERVAL || 1) || 1);
     const maxCount = rule.COUNT ? Math.max(1, Number(rule.COUNT) || 1) : 500;
-    const untilRaw = rule.UNTIL;
     let until = Infinity;
-    if (untilRaw) {
-      const m = /^(\d{4})(\d{2})(\d{2})/.exec(untilRaw);
-      const t = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 23, 59, 59).getTime() : Date.parse(untilRaw);
+    if (rule.UNTIL) {
+      const m = /^(\d{4})(\d{2})(\d{2})/.exec(rule.UNTIL);
+      const t = m ? new Date(Number(m[1] ?? 0), Number(m[2] ?? 1) - 1, Number(m[3] ?? 1), 23, 59, 59).getTime() : Date.parse(rule.UNTIL);
       if (Number.isFinite(t)) until = t;
     }
     const WD = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
-    const byday = rule.BYDAY ? rule.BYDAY.split(",").map((x) => WD[x.trim().toUpperCase().slice(-2)] ?? WD[x.trim().toUpperCase()]).filter((x) => Number.isFinite(x)) : null;
+    const byday = rule.BYDAY
+      ? rule.BYDAY.split(",").map((x) => WD[x.trim().toUpperCase().slice(-2)] ?? WD[x.trim().toUpperCase()]).filter((x) => Number.isFinite(x))
+      : null;
     const exdates = new Set((Array.isArray(rec.exdates) ? rec.exdates : []).map((x) => String(x).slice(0, 10)));
     const overrides = new Map((Array.isArray(rec.overrides) ? rec.overrides : []).map((o) => [String(o?.occurrence || "").slice(0, 10), o]));
     const baseDay = new Date(baseStart);
@@ -631,7 +685,7 @@ export default async function activate(ctx) {
   };
   const emitCalendarChange = () => {
     for (const cb of [...calendarListeners]) {
-      try { cb(); } catch { /* ignore listener errors */ }
+      try { cb(); } catch { /* ignore */ }
     }
   };
   const getCalendarEvents = async (range) => {
@@ -669,21 +723,106 @@ export default async function activate(ctx) {
     return out;
   };
 
-  const loadRepos = async () => {
-    if (state.reposLoading) return;
-    state.reposLoading = true;
-    state.reposError = "";
-    render();
+  /* ═════════ 写入与动作 ═════════ */
+  const writeRecord = async (relDir, fileName, content) => {
+    if (!binding) throw new Error("尚未绑定班级资料库");
+    if (typeof api.cloud.mkdir !== "function" || typeof api.cloud.writeText !== "function") {
+      throw new Error("当前 OneTHU 版本缺少云盘写入接口，请更新应用");
+    }
+    const parentDir = joinRoot(binding.rootPath, relDir);
+    await api.cloud.mkdir(binding.repoId, parentDir);
+    await api.cloud.writeText(binding.repoId, parentDir, fileName, String(content));
+  };
+  const deleteRecord = async (relPath) => {
+    if (!binding) throw new Error("尚未绑定班级资料库");
+    if (typeof api.cloud.remove !== "function") throw new Error("当前 OneTHU 版本缺少云盘删除接口，请更新应用");
+    await api.cloud.remove(binding.repoId, joinRoot(binding.rootPath, relPath), "file");
+  };
+  const ensureNoConflict = async (relPath, item) => {
+    if (!item?.fileId || typeof api.cloud.stat !== "function") return true;
     try {
-      const list = await api.cloud.repos();
-      state.repos = Array.isArray(list) ? list : [];
-      state.reposLoaded = true;
+      const st = await api.cloud.stat(binding.repoId, joinRoot(binding.rootPath, relPath));
+      if (st?.id && st.id !== item.fileId) {
+        return await api.ui.confirm("云端文件已被其他设备修改，继续保存将覆盖云端版本。", { danger: true, title: "写入冲突", confirmText: "仍然覆盖" });
+      }
+    } catch { /* ignore */ }
+    return true;
+  };
+  const askForm = async (title, fields) => {
+    if (typeof api.ui?.form !== "function") throw new Error("当前 OneTHU 版本缺少表单弹窗接口");
+    const res = await api.ui.form(title, fields);
+    if (!res) return null;
+    return res;
+  };
+  const confirmAsk = async (msg, opts) => {
+    if (typeof api.ui?.confirm !== "function") return true;
+    return await api.ui.confirm(msg, opts);
+  };
+  const run = async (fn) => {
+    if (state.busy) return;
+    state.busy = true;
+    state.error = "";
+    state.notice = "";
+    try {
+      await fn();
     } catch (e) {
-      state.reposError = friendlyError(e);
+      state.error = friendlyError(e);
     } finally {
-      state.reposLoading = false;
+      state.busy = false;
       render();
     }
+  };
+  const reload = async () => { await loadData(); };
+
+  const initWorkspace = async () => {
+    if (typeof api.cloud.createGroup !== "function" || typeof api.cloud.createRepo !== "function" || typeof api.cloud.shareToGroup !== "function") {
+      throw new Error("当前 OneTHU 版本缺少群组/建库接口，请更新应用");
+    }
+    const suffix = newId().slice(0, 6);
+    const f = await askForm("创建班级工作区", [
+      { key: "className", label: "班级名称（如 自65）", required: true, default: "" },
+      { key: "groupName", label: "云盘群组名（仅 ASCII 字母/数字/-）", required: true, default: `Class-${suffix}` },
+      { key: "repoName", label: "班务资料库名（默认自动）", default: `OneTHU-Class-${suffix}` },
+    ]);
+    if (!f) return;
+    const className = String(f.className || "").trim();
+    const groupName = String(f.groupName || "").trim();
+    const repoName = String(f.repoName || "").trim() || `OneTHU-Class-${suffix}`;
+    if (!className) throw new Error("班级名称不能为空");
+    if (!/^[A-Za-z0-9 .'\[\]_\-]+$/.test(groupName)) throw new Error("群组名仅允许 ASCII 字母、数字、空格、连字符、点、单引号、括号、下划线");
+    const g = await api.cloud.createGroup(groupName);
+    const repo = await api.cloud.createRepo(repoName);
+    const repoId = repo.id || repo.repo_id || repo.repoId;
+    if (!repoId) throw new Error("创建资料库未返回 repoId");
+    await api.cloud.shareToGroup(repoId, g.id, "rw");
+    const account = await api.cloud.account();
+    const tempBinding = { repoId, repoName: repo.name || repoName, rootPath: "/", groupId: g.id };
+    const prevBinding = binding;
+    binding = tempBinding;
+    try {
+      for (const d of WORKSPACE_DIRS) await api.cloud.mkdir(repoId, `/${d}`);
+      const now = new Date().toISOString();
+      const memberId = newId();
+      await writeRecord("meta", "roles.json", JSON.stringify({ schemaVersion: 1, roles: DEFAULT_ROLES }, null, 2));
+      await writeRecord("meta", "class.json", JSON.stringify({
+        schemaVersion: 1, classId: newId(), name: className, grade: "", currentTermId: "",
+        features: { calendar: true, resources: true, memory: true, activities: true, meetings: true, surveys: true },
+        createdAt: now,
+      }, null, 2));
+      await writeRecord("meta/members", `${memberId}.json`, JSON.stringify({
+        id: memberId, displayName: account.name || "管理员", accountId: account.email || "",
+        roles: ["counselor", "classLeader"], publicFields: {}, joinedAt: now,
+      }, null, 2));
+      await writeRecord("", "README.md", `# ${className} 班务库\n\n由 OneTHU 班务插件创建于 ${now}。\n\n- 云盘群组 ID：${g.id}\n- 维护人：${account.name || account.email || ""}\n- 数据组织见 meta/class.json 与 docs/class-affairs-cloud-drive.md\n`);
+      safeSet(KEY_BINDING, tempBinding);
+      safeRemove(KEY_CACHE);
+      state.tab = "overview";
+      state.notice = `已创建班级工作区：群组「${groupName}」(ID ${g.id}) + 资料库「${binding.repoName}」。`;
+    } catch (e) {
+      binding = prevBinding;
+      throw e;
+    }
+    await loadData();
   };
 
   const chooseRepo = async (repo) => {
@@ -692,7 +831,9 @@ export default async function activate(ctx) {
     safeRemove(KEY_CACHE);
     state.data = null;
     state.error = "";
+    state.notice = "";
     state.loading = false;
+    state.tab = "overview";
     generation++;
     render();
     await loadData();
@@ -706,169 +847,849 @@ export default async function activate(ctx) {
     state.data = null;
     state.lastSyncAt = 0;
     state.error = "";
+    state.notice = "";
     state.loading = false;
+    state.tab = "overview";
     render();
     void loadRepos();
   };
+
+  const loadRepos = async () => {
+    if (state.reposLoading) return;
+    state.reposLoading = true;
+    state.reposError = "";
+    render();
+    try {
+      const list = await api.cloud.repos();
+      state.repos = Array.isArray(list) ? list : [];
+      state.reposLoaded = true;
+      if (!state.account && typeof api.cloud.account === "function") {
+        try { state.account = await api.cloud.account(); } catch { /* ignore */ }
+      }
+    } catch (e) {
+      state.reposError = friendlyError(e);
+    } finally {
+      state.reposLoading = false;
+      render();
+    }
+  };
+
+  const setTab = (tab) => {
+    state.tab = tab;
+    state.error = "";
+    state.notice = "";
+    if (tab === "resources") void openMaterials(state.materialsPath);
+    render();
+  };
+
+  const openMaterials = async (path) => {
+    if (!binding) return;
+    const rel = `materials${path === "/" ? "" : path}`;
+    state.materialsLoading = true;
+    state.materialsError = "";
+    state.materialsPath = normalizeRoot(path);
+    render();
+    try {
+      state.materialsEntries = await api.cloud.list(binding.repoId, joinRoot(binding.rootPath, rel));
+    } catch (e) {
+      state.materialsEntries = [];
+      state.materialsError = friendlyError(e);
+    } finally {
+      state.materialsLoading = false;
+      render();
+    }
+  };
+
+  const copyText = async (text) => {
+    try {
+      await api.ui.clipboard.write(String(text));
+      state.notice = "已复制到剪贴板";
+    } catch (e) {
+      state.notice = `复制失败：${friendlyError(e)}`;
+    }
+    render();
+  };
+
+  const setGroupId = async () => {
+    const f = await askForm("设置云盘群组 ID", [
+      { key: "groupId", label: "群组数字 ID（用于批量添加成员，可在建班向导/群组信息查看）", default: binding?.groupId != null ? String(binding.groupId) : "" },
+    ]);
+    if (!f) return;
+    const num = Number(String(f.groupId || "").trim());
+    if (!Number.isFinite(num) || num <= 0) throw new Error("群组 ID 必须是正整数");
+    binding = { ...binding, groupId: num };
+    safeSet(KEY_BINDING, binding);
+    state.notice = `已保存群组 ID：${num}`;
+    render();
+  };
+
+  const addMembers = async () => {
+    if (!binding?.groupId) throw new Error("尚未设置云盘群组 ID，请先点击「设置群组 ID」");
+    const f = await askForm("添加群组成员", [
+      { key: "emails", label: "成员账号标识（每行一个，必须是从插件复制出的 @auth.local 内部标识）", kind: "textarea", required: true, placeholder: "xxxxx@auth.local" },
+    ]);
+    if (!f) return;
+    const emails = String(f.emails || "").split(/[\s,，;；]+/).map((s) => s.trim()).filter(Boolean);
+    if (!emails.length) throw new Error("没有可添加的账号标识");
+    const res = await api.cloud.addGroupMembers(binding.groupId, emails);
+    const ok = Array.isArray(res?.success) ? res.success.length : 0;
+    const failed = Array.isArray(res?.failed) ? res.failed : [];
+    state.notice = `添加完成：成功 ${ok} 个，失败 ${failed.length} 个${failed.length ? `（${failed.map((x) => `${x.email || ""}: ${x.error_msg || "失败"}`).join("；")}）` : ""}`;
+    await reload();
+  };
+
+  /* ---------- 公告 ---------- */
+  const editAnnouncement = async (item) => {
+    if (!can("announcement.publish")) throw new Error("当前身份没有发布公告权限（announcement.publish）");
+    const f = await askForm(item ? "编辑公告" : "发布公告", [
+      { key: "title", label: "标题", required: true, default: item?.title || "" },
+      { key: "date", label: "发布时间（YYYY-MM-DD）", default: item?.date?.slice(0, 10) || todayYmd() },
+      { key: "tags", label: "标签（逗号分隔）", default: (item?.tags || []).join(", ") },
+      { key: "pinned", label: "是否置顶", kind: "select", options: [{ value: "false", label: "否" }, { value: "true", label: "是" }], default: item?.pinned ? "true" : "false" },
+      { key: "body", label: "正文（Markdown）", kind: "textarea", default: item?.body || "" },
+    ]);
+    if (!f) return;
+    const title = String(f.title || "").trim();
+    if (!title) throw new Error("公告标题不能为空");
+    const id = item?.id || newId();
+    const fileName = item?.file || `ann-${id}.md`;
+    const content = buildMarkdown({
+      id, title, date: `${String(f.date || todayYmd()).slice(0, 10)}T00:00:00+08:00`,
+      author: state.data?.me?.memberId || "", tags: String(f.tags || "").split(",").map((s) => s.trim()).filter(Boolean),
+      pinned: String(f.pinned) === "true", attachments: [],
+    }, String(f.body || ""));
+    if (item && !(await ensureNoConflict(`announcements/${fileName}`, item))) return;
+    await writeRecord("announcements", fileName, content);
+    state.notice = item ? "公告已更新" : "公告已发布";
+    await reload();
+  };
+  const removeAnnouncement = async (item) => {
+    if (!can("announcement.publish")) throw new Error("当前身份没有管理公告权限");
+    if (!(await confirmAsk(`删除公告「${item.title}」？`, { danger: true, title: "删除公告", confirmText: "删除" }))) return;
+    await deleteRecord(`announcements/${item.file}`);
+    state.notice = "公告已删除";
+    await reload();
+  };
+
+  /* ---------- 日程 ---------- */
+  const isoOf = (dateStr, hmStr) => {
+    const d = /^\d{4}-\d{2}-\d{2}$/.test(dateStr) ? dateStr : todayYmd();
+    const t = /^\d{1,2}:\d{2}$/.test(hmStr) ? hmStr.padStart(5, "0") : "19:00";
+    return `${d}T${t}:00+08:00`;
+  };
+  const editEvent = async (item) => {
+    if (!can("calendar.manage")) throw new Error("当前身份没有管理日程权限（calendar.manage）");
+    const startDate = item?.start?.slice(0, 10) || todayYmd();
+    const st = item?.start && item.start.includes("T") ? item.start.slice(11, 16) : "19:00";
+    const et = item?.end && item.end.includes("T") ? item.end.slice(11, 16) : "20:30";
+    const rolesText = (item?.audience?.roles || []).join(", ");
+    const f = await askForm(item ? "编辑日程" : "新建日程", [
+      { key: "title", label: "标题", required: true, default: item?.title || "" },
+      { key: "date", label: "日期（YYYY-MM-DD）", required: true, default: startDate },
+      { key: "start", label: "开始时间（HH:MM）", default: st },
+      { key: "end", label: "结束时间（HH:MM）", default: et },
+      { key: "allDay", label: "全天", kind: "select", options: [{ value: "false", label: "否" }, { value: "true", label: "是" }], default: item?.allDay ? "true" : "false" },
+      { key: "location", label: "地点", default: item?.location || "" },
+      { key: "category", label: "分类（班会/活动/考试/团日/班委会等）", default: item?.category || "" },
+      { key: "audienceRoles", label: "可见/注入角色（逗号分隔，如 classLeader,committee；留空=全班）", default: rolesText },
+      { key: "rrule", label: "重复规则（可选，如 FREQ=WEEKLY;BYDAY=MO;COUNT=8）", default: item?.recurrence?.rrule || "" },
+      { key: "description", label: "备注", kind: "textarea", default: item?.description || "" },
+    ]);
+    if (!f) return;
+    const title = String(f.title || "").trim();
+    const date = String(f.date || "").trim();
+    if (!title) throw new Error("日程标题不能为空");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("日期格式应为 YYYY-MM-DD");
+    const allDay = String(f.allDay) === "true";
+    const start = allDay ? `${date}T00:00:00+08:00` : isoOf(date, String(f.start || "19:00"));
+    const end = allDay ? `${date}T23:59:00+08:00` : isoOf(date, String(f.end || "20:30"));
+    const roles = String(f.audienceRoles || "").split(/[,，\s]+/).map((s) => s.trim()).filter(Boolean);
+    const rrule = String(f.rrule || "").trim();
+    const id = item?.id || newId();
+    const fileName = item?.file || `evt-${id}.json`;
+    const obj = {
+      id, uid: `onethu-class-${id}`, title, description: String(f.description || ""),
+      start, end, allDay, timezone: "Asia/Shanghai", location: String(f.location || "").trim(),
+      category: String(f.category || "").trim(), organizer: state.data?.me?.memberId || "",
+      attendees: [], audience: roles.length ? { roles, members: [], exclude: [] } : null,
+      recurrence: rrule ? { rrule } : null, reminders: [], source: { type: "manual" }, attachments: [],
+      activityId: item?.activityId || "", createdAt: item?.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString(), author: state.data?.me?.memberId || "",
+      revision: (Number(item?.revision) || 0) + 1, deleted: false,
+    };
+    if (item && !(await ensureNoConflict(`calendar/events/${fileName}`, item))) return;
+    await writeRecord("calendar/events", fileName, JSON.stringify(obj, null, 2));
+    state.notice = item ? "日程已更新" : "日程已创建";
+    await reload();
+  };
+  const removeEvent = async (item) => {
+    if (!can("calendar.manage")) throw new Error("当前身份没有管理日程权限");
+    if (!(await confirmAsk(`删除日程「${item.title}」？`, { danger: true, title: "删除日程", confirmText: "删除" }))) return;
+    await deleteRecord(`calendar/events/${item.file}`);
+    state.notice = "日程已删除";
+    await reload();
+  };
+
+  /* ---------- 任务 ---------- */
+  const editTask = async (item) => {
+    if (!can("task.manage")) throw new Error("当前身份没有管理任务权限（task.manage）");
+    const f = await askForm(item ? "编辑任务" : "新建任务", [
+      { key: "title", label: "任务标题", required: true, default: item?.title || "" },
+      { key: "due", label: "截止日期（YYYY-MM-DD）", default: item?.due || "" },
+      { key: "assignees", label: "负责人（成员 ID 或姓名，逗号分隔）", default: (item?.assignees || []).join(", ") },
+      { key: "status", label: "状态", kind: "select", options: [{ value: "open", label: "进行中" }, { value: "done", label: "已完成" }], default: item?.status === "done" ? "done" : "open" },
+      { key: "description", label: "说明", kind: "textarea", default: item?.description || "" },
+    ]);
+    if (!f) return;
+    const title = String(f.title || "").trim();
+    if (!title) throw new Error("任务标题不能为空");
+    const id = item?.id || newId();
+    const fileName = item?.file || `task-${id}.json`;
+    const obj = {
+      id, title, status: String(f.status || "open"), due: String(f.due || "").trim(),
+      assignees: String(f.assignees || "").split(",").map((s) => s.trim()).filter(Boolean),
+      description: String(f.description || ""), createdBy: item?.createdBy || state.data?.me?.memberId || "",
+      source: item?.source || null, activityId: item?.activityId || "",
+      updatedAt: new Date().toISOString(), revision: (Number(item?.revision) || 0) + 1, attachments: [],
+    };
+    if (item && !(await ensureNoConflict(`tasks/${fileName}`, item))) return;
+    await writeRecord("tasks", fileName, JSON.stringify(obj, null, 2));
+    state.notice = item ? "任务已更新" : "任务已创建";
+    await reload();
+  };
+  const removeTask = async (item) => {
+    if (!can("task.manage")) throw new Error("当前身份没有管理任务权限");
+    if (!(await confirmAsk(`删除任务「${item.title}」？`, { danger: true, title: "删除任务", confirmText: "删除" }))) return;
+    await deleteRecord(`tasks/${item.file}`);
+    state.notice = "任务已删除";
+    await reload();
+  };
+
+  /* ---------- 资料 ---------- */
+  const editResource = async (item) => {
+    if (!can("resource.manage")) throw new Error("当前身份没有管理资料权限（resource.manage）");
+    const f = await askForm(item ? "编辑资料索引" : "新增资料索引", [
+      { key: "title", label: "资料标题", required: true, default: item?.title || "" },
+      { key: "course", label: "课程/分类", default: item?.course || "" },
+      { key: "kind", label: "类型（课件/真题/笔记/模板等）", default: item?.kind || "" },
+      { key: "tags", label: "标签（逗号分隔）", default: (item?.tags || []).join(", ") },
+      { key: "library", label: "所在库（materials 或 data）", default: item?.library || "materials" },
+      { key: "path", label: "文件路径（相对库根）", default: item?.path || "" },
+      { key: "description", label: "说明", kind: "textarea", default: item?.description || "" },
+    ]);
+    if (!f) return;
+    const title = String(f.title || "").trim();
+    if (!title) throw new Error("资料标题不能为空");
+    const id = item?.id || newId();
+    const fileName = item?.file || `res-${id}.json`;
+    const obj = {
+      id, title, description: String(f.description || ""), course: String(f.course || ""),
+      kind: String(f.kind || ""), tags: String(f.tags || "").split(",").map((s) => s.trim()).filter(Boolean),
+      storage: { library: String(f.library || "materials").trim() || "materials", path: String(f.path || "").trim() },
+      activityId: item?.activityId || "", uploader: item?.uploader || state.data?.me?.memberId || "",
+      createdAt: item?.createdAt || new Date().toISOString(), revision: (Number(item?.revision) || 0) + 1,
+    };
+    if (item && !(await ensureNoConflict(`resources/index/${fileName}`, item))) return;
+    await writeRecord("resources/index", fileName, JSON.stringify(obj, null, 2));
+    state.notice = item ? "资料索引已更新" : "资料索引已添加";
+    await reload();
+  };
+  const removeResource = async (item) => {
+    if (!can("resource.manage")) throw new Error("当前身份没有管理资料权限");
+    if (!(await confirmAsk(`删除资料索引「${item.title}」？（不会删除材料库原文件）`, { danger: true, title: "删除资料索引", confirmText: "删除" }))) return;
+    await deleteRecord(`resources/index/${item.file}`);
+    state.notice = "资料索引已删除";
+    await reload();
+  };
+  const previewMaterial = async (entry) => {
+    const path = normalizeRoot(`${state.materialsPath}/${entry.name}`);
+    if (!/\.(md|txt|json|csv|ya?ml)$/i.test(entry.name)) {
+      state.notice = `该文件不是文本预览类型：${entry.name}（可点击下载）`;
+      render();
+      return;
+    }
+    state.preview = { name: entry.name, content: "读取中…" };
+    render();
+    try {
+      const content = await api.cloud.readText(binding.repoId, joinRoot(binding.rootPath, `materials${path}`), 256 * 1024);
+      state.preview = { name: entry.name, content };
+    } catch (e) {
+      state.preview = { name: entry.name, content: `读取失败：${friendlyError(e)}` };
+    }
+    render();
+  };
+  const downloadMaterial = async (entry) => {
+    const path = normalizeRoot(`${state.materialsPath}/${entry.name}`);
+    try {
+      const local = await api.cloud.download(binding.repoId, joinRoot(binding.rootPath, `materials${path}`));
+      state.notice = `已下载到：${local}`;
+    } catch (e) {
+      state.error = friendlyError(e);
+    }
+    render();
+  };
+
+  /* ---------- 共同记忆 ---------- */
+  const editMemory = async (item) => {
+    if (!can("memory.publish")) throw new Error("当前身份没有发布共同记忆权限（memory.publish）");
+    const f = await askForm(item ? "编辑记忆" : "发布共同记忆", [
+      { key: "title", label: "标题", required: true, default: item?.title || "" },
+      { key: "date", label: "日期（YYYY-MM-DD）", default: item?.date?.slice(0, 10) || todayYmd() },
+      { key: "tags", label: "标签（逗号分隔）", default: (item?.tags || []).join(", ") },
+      { key: "activityId", label: "关联活动 ID（可选）", default: item?.activityId || "" },
+      { key: "body", label: "正文（Markdown）", kind: "textarea", default: item?.body || "" },
+    ]);
+    if (!f) return;
+    const title = String(f.title || "").trim();
+    if (!title) throw new Error("记忆标题不能为空");
+    const id = item?.id || newId();
+    const fileName = item?.file || `mem-${id}.md`;
+    const content = buildMarkdown({
+      id, title, date: String(f.date || todayYmd()).slice(0, 10), tags: String(f.tags || "").split(",").map((s) => s.trim()).filter(Boolean),
+      author: state.data?.me?.memberId || "", attachments: [], activityId: String(f.activityId || "").trim(),
+    }, String(f.body || ""));
+    if (item && !(await ensureNoConflict(`memory/entries/${fileName}`, item))) return;
+    await writeRecord("memory/entries", fileName, content);
+    state.notice = item ? "记忆已更新" : "共同记忆已发布";
+    await reload();
+  };
+  const removeMemory = async (item) => {
+    if (!can("memory.publish")) throw new Error("当前身份没有管理共同记忆权限");
+    if (!(await confirmAsk(`删除记忆「${item.title}」？`, { danger: true, title: "删除记忆", confirmText: "删除" }))) return;
+    await deleteRecord(`memory/entries/${item.file}`);
+    state.notice = "记忆已删除";
+    await reload();
+  };
+
+  /* ---------- 活动 ---------- */
+  const editActivity = async (item) => {
+    if (!can("activity.manage")) throw new Error("当前身份没有管理活动权限（activity.manage）");
+    const f = await askForm(item ? "编辑活动记录" : "新建活动记录", [
+      { key: "title", label: "活动名称", required: true, default: item?.title || "" },
+      { key: "date", label: "活动日期（YYYY-MM-DD）", default: item?.date || todayYmd() },
+      { key: "status", label: "状态", kind: "select", options: [{ value: "planned", label: "筹备中" }, { value: "held", label: "已举办" }, { value: "cancelled", label: "已取消" }], default: item?.status || "planned" },
+      { key: "eventId", label: "关联日程 ID（可选）", default: item?.eventId || "" },
+      { key: "memoryIds", label: "关联记忆 ID（逗号分隔）", default: (item?.memoryIds || []).join(", ") },
+      { key: "resourceIds", label: "关联资料索引 ID（逗号分隔）", default: (item?.resourceIds || []).join(", ") },
+      { key: "summary", label: "活动总结", kind: "textarea", default: item?.summary || "" },
+    ]);
+    if (!f) return;
+    const title = String(f.title || "").trim();
+    if (!title) throw new Error("活动名称不能为空");
+    const id = item?.id || newId();
+    const fileName = item?.file || `act-${id}.json`;
+    const obj = {
+      id, title, date: String(f.date || todayYmd()).slice(0, 10), status: String(f.status || "planned"),
+      eventId: String(f.eventId || "").trim(),
+      memoryIds: String(f.memoryIds || "").split(",").map((s) => s.trim()).filter(Boolean),
+      resourceIds: String(f.resourceIds || "").split(",").map((s) => s.trim()).filter(Boolean),
+      summary: String(f.summary || ""), organizer: item?.organizer || state.data?.me?.memberId || "",
+      createdAt: item?.createdAt || new Date().toISOString(), updatedAt: new Date().toISOString(),
+      revision: (Number(item?.revision) || 0) + 1, deleted: false,
+    };
+    if (item && !(await ensureNoConflict(`activities/${fileName}`, item))) return;
+    await writeRecord("activities", fileName, JSON.stringify(obj, null, 2));
+    state.notice = item ? "活动记录已更新" : "活动记录已创建";
+    await reload();
+  };
+  const removeActivity = async (item) => {
+    if (!can("activity.manage")) throw new Error("当前身份没有管理活动权限");
+    if (!(await confirmAsk(`删除活动记录「${item.title}」？`, { danger: true, title: "删除活动记录", confirmText: "删除" }))) return;
+    await deleteRecord(`activities/${item.file}`);
+    state.notice = "活动记录已删除";
+    await reload();
+  };
+
+  /* ---------- 会议 ---------- */
+  const editMeeting = async (item) => {
+    if (!can("meeting.manage")) throw new Error("当前身份没有管理会议权限（meeting.manage）");
+    const agendaText = (item?.agenda || []).map((a) => a.title || a).join("\n");
+    const actionText = (item?.actionItems || []).map((a) => a.text || a).join("\n");
+    const f = await askForm(item ? "编辑班委会议" : "新建班委会议", [
+      { key: "title", label: "会议名称", required: true, default: item?.title || "" },
+      { key: "date", label: "日期（YYYY-MM-DD 或 ISO）", default: item?.date?.slice(0, 10) || todayYmd() },
+      { key: "attendees", label: "参会人（逗号分隔）", default: (item?.attendees || []).join(", ") },
+      { key: "agenda", label: "议程（每行一项）", kind: "textarea", default: agendaText },
+      { key: "actionItems", label: "行动项（每行一项，可转为班务任务）", kind: "textarea", default: actionText },
+      { key: "minutes", label: "会议纪要（Markdown）", kind: "textarea", default: item?.minutes || "" },
+    ]);
+    if (!f) return;
+    const title = String(f.title || "").trim();
+    if (!title) throw new Error("会议名称不能为空");
+    const id = item?.id || newId();
+    const fileName = item?.file || `mtg-${id}.json`;
+    const oldActions = Array.isArray(item?.actionItems) ? item.actionItems : [];
+    const actionItems = String(f.actionItems || "").split("\n").map((s) => s.trim()).filter(Boolean).map((text, i) => ({
+      text, assignee: oldActions[i]?.assignee || "", due: oldActions[i]?.due || "", taskId: oldActions[i]?.taskId || null,
+    }));
+    const obj = {
+      id, title, termId: state.data?.classInfo?.currentTermId || "", date: String(f.date || todayYmd()),
+      attendees: String(f.attendees || "").split(",").map((s) => s.trim()).filter(Boolean),
+      agenda: String(f.agenda || "").split("\n").map((s) => s.trim()).filter(Boolean).map((t) => ({ title: t, done: false })),
+      actionItems, minutes: String(f.minutes || ""), revision: (Number(item?.revision) || 0) + 1,
+    };
+    if (item && !(await ensureNoConflict(`meetings/${fileName}`, item))) return;
+    await writeRecord("meetings", fileName, JSON.stringify(obj, null, 2));
+    state.notice = item ? "会议记录已更新" : "会议记录已创建";
+    await reload();
+  };
+  const removeMeeting = async (item) => {
+    if (!can("meeting.manage")) throw new Error("当前身份没有管理会议权限");
+    if (!(await confirmAsk(`删除会议「${item.title}」？`, { danger: true, title: "删除会议", confirmText: "删除" }))) return;
+    await deleteRecord(`meetings/${item.file}`);
+    state.notice = "会议记录已删除";
+    await reload();
+  };
+  const meetingActionsToTasks = async (meeting) => {
+    if (!can("task.manage")) throw new Error("当前身份没有创建任务权限（task.manage）");
+    const actions = Array.isArray(meeting.actionItems) ? meeting.actionItems : [];
+    const pending = actions.filter((a) => a && a.text && !a.taskId);
+    if (!pending.length) { state.notice = "没有未转换的行动项（或全部已转为任务）"; render(); return; }
+    if (!(await confirmAsk(`将 ${pending.length} 个行动项转为班务任务？`, { title: "转为任务", confirmText: "转换" }))) return;
+    const updated = actions.map((a) => ({ ...a }));
+    for (let i = 0; i < updated.length; i++) {
+      const a = updated[i];
+      if (!a || !a.text || a.taskId) continue;
+      const taskId = newId();
+      const task = {
+        id: taskId, title: a.text, status: "open", due: a.due || "", assignees: a.assignee ? [a.assignee] : [],
+        description: `来自班委会议「${meeting.title}」`, createdBy: state.data?.me?.memberId || "",
+        source: { type: "meeting", id: meeting.id }, updatedAt: new Date().toISOString(), revision: 1, attachments: [],
+      };
+      await writeRecord("tasks", `task-${taskId}.json`, JSON.stringify(task, null, 2));
+      a.taskId = taskId;
+    }
+    const obj = {
+      id: meeting.id, title: meeting.title, termId: state.data?.classInfo?.currentTermId || "", date: meeting.date,
+      attendees: meeting.attendees || [], agenda: meeting.agenda || [], actionItems: updated, minutes: meeting.minutes || "",
+      revision: (Number(meeting.revision) || 0) + 1,
+    };
+    if (!(await ensureNoConflict(`meetings/${meeting.file}`, meeting))) return;
+    await writeRecord("meetings", meeting.file, JSON.stringify(obj, null, 2));
+    state.notice = "行动项已转为班务任务";
+    await reload();
+  };
+
+  /* ---------- 问卷 ---------- */
+  const editSurvey = async (item) => {
+    if (!can("survey.manage")) throw new Error("当前身份没有管理问卷/报名链接权限（survey.manage）");
+    const f = await askForm(item ? "编辑问卷链接" : "添加问卷/报名链接", [
+      { key: "title", label: "标题", required: true, default: item?.title || "" },
+      { key: "url", label: "问卷链接", required: true, default: item?.url || "" },
+      { key: "deadline", label: "截止时间（YYYY-MM-DD，可选）", default: item?.deadline?.slice(0, 10) || "" },
+      { key: "eventId", label: "关联日程 ID（可选）", default: item?.eventId || "" },
+      { key: "activityId", label: "关联活动 ID（可选）", default: item?.activityId || "" },
+      { key: "description", label: "说明", kind: "textarea", default: item?.description || "" },
+    ]);
+    if (!f) return;
+    const title = String(f.title || "").trim();
+    const url = String(f.url || "").trim();
+    if (!title) throw new Error("标题不能为空");
+    if (!/^https?:\/\//i.test(url)) throw new Error("请填写 http(s) 链接");
+    const id = item?.id || newId();
+    const fileName = item?.file || `srv-${id}.json`;
+    const obj = {
+      id, title, url, deadline: String(f.deadline || "").trim(), eventId: String(f.eventId || "").trim(),
+      activityId: String(f.activityId || "").trim(), description: String(f.description || ""),
+      provider: "external", status: "open", revision: (Number(item?.revision) || 0) + 1,
+    };
+    if (item && !(await ensureNoConflict(`surveys/${fileName}`, item))) return;
+    await writeRecord("surveys", fileName, JSON.stringify(obj, null, 2));
+    state.notice = item ? "问卷链接已更新" : "问卷链接已添加";
+    await reload();
+  };
+  const removeSurvey = async (item) => {
+    if (!can("survey.manage")) throw new Error("当前身份没有管理问卷链接权限");
+    if (!(await confirmAsk(`删除问卷链接「${item.title}」？`, { danger: true, title: "删除问卷链接", confirmText: "删除" }))) return;
+    await deleteRecord(`surveys/${item.file}`);
+    state.notice = "问卷链接已删除";
+    await reload();
+  };
+
+  /* ---------- 成员/角色 ---------- */
+  const editMember = async (item) => {
+    if (!can("role.manage") && !can("member.manage")) throw new Error("当前身份没有成员/角色管理权限");
+    const roleChoices = Object.keys(state.data?.roles || DEFAULT_ROLES);
+    const f = await askForm(item ? "编辑成员角色" : "登记成员", [
+      { key: "displayName", label: "显示名", default: item?.displayName || "" },
+      { key: "accountId", label: "云盘内部账号标识（@auth.local；本人可在插件获取）", default: item?.accountId || "", required: !item },
+      { key: "roles", label: `角色（逗号分隔，可选：${roleChoices.join(", ")}）`, default: (item?.roles || ["member"]).join(", ") },
+    ]);
+    if (!f) return;
+    const id = item?.id || newId();
+    const fileName = item?.file || `${id}.json`;
+    const accountId = String(f.accountId || "").trim();
+    const roles = String(f.roles || "").split(",").map((s) => s.trim()).filter(Boolean);
+    const obj = {
+      id, displayName: String(f.displayName || "").trim(), accountId,
+      roles, publicFields: item?.publicFields || {}, joinedAt: item?.joinedAt || new Date().toISOString(),
+    };
+    if (!accountId && item?.accountIds) obj.accountIds = item.accountIds;
+    if (item && !(await ensureNoConflict(`meta/members/${fileName}`, item))) return;
+    await writeRecord("meta/members", fileName, JSON.stringify(obj, null, 2));
+    state.notice = item ? "成员信息已更新" : "成员已登记";
+    await reload();
+  };
+
+  /* ═════════ 渲染 ═════════ */
+  const btn = (label, onclick, opts = {}) => h("button", {
+    class: `ca-btn${opts.primary ? " ca-primary" : ""}${opts.small ? " ca-small" : ""}${opts.danger ? " ca-danger" : ""}`,
+    disabled: opts.disabled || state.busy,
+    onclick: onclick,
+    text: label,
+  });
 
   const renderHeader = () => {
     const info = state.data?.classInfo;
     const name = info?.name ? String(info.name) : "";
     const term = info?.currentTermId ? `学期 ${info.currentTermId}` : "";
-    const repoName = binding?.repoName || (state.repos.find((r) => r.id === binding?.repoId)?.name ?? "");
+    const repoName = binding?.repoName || state.repos.find((r) => r.id === binding?.repoId)?.name || "";
     const me = state.data?.me;
-    const roleText = me
-      ? `我：${me.displayName || me.memberId || state.data?.accountName || "当前账号"}（${(me.roleLabels || []).join(" / ") || "成员"}）`
-      : "";
+    const roleText = me ? `我：${me.displayName || me.memberId || state.data?.accountName || "当前账号"}（${(me.roleLabels || []).join(" / ") || "成员"}）` : "";
     const metaParts = [name, term, binding ? `资料库：${repoName || binding.repoId}` : "", roleText].filter(Boolean);
     return h("div", { class: "ca-head" },
       h("div", {},
-        h("div", { class: "ca-title", text: "班务" }),
+        h("div", { class: "ca-title", text: "班级" }),
         h("div", { class: "ca-meta", text: metaParts.join(" · ") || "基于清华云盘群组资料库" }),
       ),
       h("div", { class: "ca-actions" },
-        binding ? h("button", { class: "ca-btn", disabled: state.loading, onclick: () => void loadData(), text: state.loading ? "同步中…" : "刷新" }) : null,
-        binding ? h("button", { class: "ca-btn", onclick: resetBinding, text: "切换资料库" }) : null,
-        !binding ? h("button", { class: "ca-btn", disabled: state.reposLoading, onclick: () => void loadRepos(), text: state.reposLoading ? "加载中…" : "刷新列表" }) : null,
+        binding ? btn(state.loading ? "同步中…" : "刷新", () => void loadData(), { disabled: state.loading }) : null,
+        binding ? btn("切换资料库", resetBinding) : btn(state.reposLoading ? "加载中…" : "刷新列表", () => void loadRepos(), { disabled: state.reposLoading }),
       ),
+    );
+  };
+
+  const idBox = () => {
+    const acct = state.account;
+    return h("div", { class: "ca-idbox" },
+      h("span", { text: "我的云盘账号标识：" }),
+      h("code", { text: acct?.email || "（尚未获取，需先在 OneTHU 配置云盘 Token）" }),
+      acct?.email ? btn("复制", () => void copyText(acct.email), { small: true }) : null,
     );
   };
 
   const renderSetup = () => {
     const children = [
-      h("h2", { text: "选择班级资料库" }),
-      h("p", { text: "请选择存放班务数据的清华云盘资料库（建议使用群组公共资料库）。选中后会保存到本机插件设置，只读取 meta、announcements、calendar、tasks、resources、memory 等目录。" }),
+      h("h2", { text: "绑定班级工作区" }),
+      h("p", { text: "选择班级的清华云盘资料库（建议使用群组共享资料库）。若还没有班级工作区，可由辅导员/班长一键创建群组 + 资料库 + 初始目录。" }),
+      idBox(),
+      h("div", { class: "ca-row" },
+        btn("创建班级工作区", () => void run(initWorkspace), { primary: true }),
+        btn("刷新资料库列表", () => void loadRepos(), { disabled: state.reposLoading }),
+      ),
+      h("p", { text: "加入已有班级：把上面的「云盘账号标识」发给班委，由班委在「成员与角色」中加入群组；加入后在下方选择对应资料库即可。" }),
     ];
-    if (state.reposError) {
-      children.push(h("div", { class: "ca-banner ca-error", text: state.reposError }));
-    }
-    if (state.reposLoading && !state.repos.length) {
-      children.push(h("div", { class: "ca-loading", text: "正在获取云盘资料库列表…" }));
-    } else if (state.reposLoaded && !state.repos.length && !state.reposError) {
-      children.push(h("div", { class: "ca-empty", text: "当前云盘账号没有可见的资料库。请确认已配置云盘 Token 并加入班级群组。" }));
-    } else {
-      const typeLabel = (r) => {
-        if (r.repoType === "group") return "群组";
-        if (r.repoType === "shared") return "共享";
-        if (r.repoType === "mine") return "个人";
-        return r.repoType || "";
-      };
+    if (state.reposError) children.push(h("div", { class: "ca-banner ca-error", text: state.reposError }));
+    if (state.reposLoading && !state.repos.length) children.push(h("div", { class: "ca-loading", text: "正在获取云盘资料库列表…" }));
+    else if (!state.repos.length && !state.reposError) children.push(h("div", { class: "ca-empty", text: "当前云盘账号没有可见的资料库。请确认已配置云盘 Token 并加入班级群组。" }));
+    else {
+      const typeLabel = (r) => (r.repoType === "group" ? "群组" : r.repoType === "shared" ? "共享" : r.repoType === "mine" ? "个人" : r.repoType || "");
       const rows = state.repos.map((r) => {
         const parts = [typeLabel(r), r.ownerName || r.owner || "", r.permission ? `权限 ${r.permission}` : "", fmtSize(r.size)].filter(Boolean);
         return h("button", { class: "ca-repo", onclick: () => void chooseRepo(r) },
-          h("div", {},
-            h("div", { class: "ca-repo-name", text: r.name || r.id }),
-            h("div", { class: "ca-repo-sub", text: parts.join(" · ") || r.id }),
-          ),
+          h("div", {}, h("div", { class: "ca-repo-name", text: r.name || r.id }), h("div", { class: "ca-repo-sub", text: parts.join(" · ") || r.id })),
           h("span", { class: "ca-tag", text: "绑定 →" }),
         );
       });
-      children.push(h("div", { class: "ca-repos" }, rows.length ? rows : h("div", { class: "ca-empty", text: "暂无资料库" })));
+      children.push(h("div", { class: "ca-repos" }, rows));
     }
     return h("div", { class: "ca-setup" }, children);
   };
 
-  const section = (title, items, renderItem, emptyText) => {
-    const count = items.length;
+  const section = (title, items, renderItem, opts = {}) => {
     return h("section", { class: "ca-section" },
-      h("h2", {}, title, h("span", { class: "ca-count", text: String(count) })),
-      count
-        ? h("div", { class: "ca-cards" }, items.map(renderItem))
-        : h("div", { class: "ca-empty", text: emptyText }),
+      h("div", { class: "ca-section-head" },
+        h("h2", {}, title, h("span", { class: "ca-count", text: String(items.length) })),
+        opts.action || null,
+      ),
+      items.length ? h("div", { class: "ca-cards" }, items.map(renderItem)) : h("div", { class: "ca-empty", text: opts.empty || "暂无内容" }),
     );
   };
 
-  const renderMain = () => {
-    const data = state.data;
-    if (!data) {
-      if (state.loading) return h("div", { class: "ca-loading", text: "正在从云盘同步班务数据…" });
-      return h("div", { class: "ca-empty", text: "尚无数据，点击「刷新」开始同步。" });
-    }
-    const info = data.classInfo;
-    const nodes = [];
-    if (data.classError && data.classError.includes("meta/class.json")) {
-      nodes.push(h("div", { class: "ca-banner ca-warn", text: "该资料库可能尚未初始化班务结构（未找到 meta/class.json），仍将展示已存在的目录内容。" }));
-    } else if (data.classError && !info) {
-      nodes.push(h("div", { class: "ca-banner ca-warn", text: `读取 meta/class.json 失败：${data.classError}` }));
-    }
-    if (Array.isArray(data.issues) && data.issues.length) {
-      nodes.push(h("div", { class: "ca-banner ca-warn", text: `有 ${data.issues.length} 个文件解析失败：${excerpt(data.issues.join("；"), 240)}` }));
-    }
-    nodes.push(h("div", { class: "ca-stats" },
-      [
-        ["公告", data.announcements.length],
-        ["日程", data.events.length],
-        ["任务", data.tasks.length],
-        ["资料", data.resources.length],
-        ["记忆", data.memories.length],
-      ].map(([label, num]) => h("div", { class: "ca-stat" },
-        h("div", { class: "ca-stat-num", text: String(num) }),
-        h("div", { class: "ca-stat-label", text: label }),
-      )),
-    ));
-
-    nodes.push(section("公告", data.announcements, (a) => h("article", { class: "ca-card" },
-      h("div", { class: "ca-card-head" },
-        h("h3", { class: "ca-card-title", text: a.title }),
-        a.pinned ? h("span", { class: "ca-tag ca-pin", text: "置顶" }) : null,
-        ...(a.tags || []).map((t) => h("span", { class: "ca-tag", text: `#${t}` })),
-      ),
-      h("div", { class: "ca-sub", text: [fmtDateTime(a.date), a.author].filter(Boolean).join(" · ") }),
-      a.body ? h("div", { class: "ca-body", text: excerpt(a.body, 220) }) : null,
-    ), "暂无公告"));
-
+  const renderOverview = () => {
+    const d = state.data;
     const now = Date.now();
-    nodes.push(section("日程", data.events, (ev) => {
+    const upcoming = d.events.filter((ev) => {
+      const ts = new Date(ev.start).getTime();
+      return Number.isFinite(ts) && ts >= now - 24 * 3600 * 1000;
+    }).slice(0, 6);
+    const pinned = d.announcements.slice(0, 4);
+    const openTasks = d.tasks.filter((t) => !/done|closed|completed/i.test(t.status)).slice(0, 6);
+    const recentMemories = d.memories.slice(0, 4);
+    return h("div", {},
+      h("div", { class: "ca-stats" },
+        [["公告", d.announcements.length], ["日程", d.events.length], ["任务", d.tasks.length], ["资料", d.resources.length], ["记忆", d.memories.length], ["活动", d.activities.length], ["会议", d.meetings.length], ["问卷", d.surveys.length]]
+          .map(([label, num]) => h("div", { class: "ca-stat" }, h("div", { class: "ca-stat-num", text: String(num) }), h("div", { class: "ca-stat-label", text: label }))),
+      ),
+      section("近期日程", upcoming, (ev) => h("article", { class: "ca-card" },
+        h("div", { class: "ca-card-head" },
+          h("h3", { class: "ca-card-title", text: ev.title }),
+          ev.category ? h("span", { class: "ca-tag", text: ev.category }) : null,
+          ev.audience?.roles?.length ? h("span", { class: "ca-tag", text: `仅 ${ev.audience.roles.join("/")}` }) : null,
+        ),
+        h("div", { class: "ca-sub", text: [ev.allDay ? fmtDate(ev.start) : fmtDateTime(ev.start), ev.location].filter(Boolean).join(" · ") }),
+      ), { empty: "暂无近期日程", action: can("calendar.manage") ? btn("新建日程", () => void run(() => editEvent(null)), { small: true, primary: true }) : null }),
+      section("最新公告", pinned, (a) => h("article", { class: "ca-card" },
+        h("div", { class: "ca-card-head" },
+          h("h3", { class: "ca-card-title", text: a.title }),
+          a.pinned ? h("span", { class: "ca-tag ca-pin", text: "置顶" }) : null,
+          ...(a.tags || []).map((t) => h("span", { class: "ca-tag", text: `#${t}` })),
+        ),
+        h("div", { class: "ca-sub", text: [fmtDateTime(a.date), a.author].filter(Boolean).join(" · ") }),
+        a.body ? h("div", { class: "ca-body", text: excerpt(a.body, 180) }) : null,
+      ), { empty: "暂无公告", action: can("announcement.publish") ? btn("发布公告", () => void run(() => editAnnouncement(null)), { small: true, primary: true }) : null }),
+      section("未完成任务", openTasks, (t) => h("article", { class: "ca-card" },
+        h("div", { class: "ca-card-head" },
+          h("h3", { class: "ca-card-title", text: t.title }),
+          t.due ? h("span", { class: "ca-tag ca-due", text: `截止 ${fmtDate(t.due)}` }) : null,
+        ),
+        t.assignees?.length ? h("div", { class: "ca-sub", text: `负责人：${t.assignees.join("、")}` }) : null,
+      ), { empty: "暂无未完成任务" }),
+      section("最近记忆", recentMemories, (m) => h("article", { class: "ca-card" },
+        h("div", { class: "ca-card-head" }, h("h3", { class: "ca-card-title", text: m.title }), ...(m.tags || []).map((t) => h("span", { class: "ca-tag", text: `#${t}` }))),
+        h("div", { class: "ca-sub", text: [fmtDate(m.date), m.author].filter(Boolean).join(" · ") }),
+        m.body ? h("div", { class: "ca-body", text: excerpt(m.body, 160) }) : null,
+      ), { empty: "暂无共同记忆" }),
+      h("div", { class: "ca-foot", text: `上次同步：${fmtDateTime(new Date(d.syncedAt).toISOString())}${state.loading ? "（正在刷新…）" : ""}` }),
+    );
+  };
+
+  const renderAnnouncements = () => section("公告", state.data.announcements, (a) => h("article", { class: "ca-card" },
+    h("div", { class: "ca-card-head" },
+      h("h3", { class: "ca-card-title", text: a.title }),
+      a.pinned ? h("span", { class: "ca-tag ca-pin", text: "置顶" }) : null,
+      ...(a.tags || []).map((t) => h("span", { class: "ca-tag", text: `#${t}` })),
+      h("div", { class: "ca-card-actions" },
+        can("announcement.publish") ? btn("编辑", () => void run(() => editAnnouncement(a)), { small: true }) : null,
+        can("announcement.publish") ? btn("删除", () => void run(() => removeAnnouncement(a)), { small: true, danger: true }) : null,
+      ),
+    ),
+    h("div", { class: "ca-sub", text: [fmtDateTime(a.date), a.author].filter(Boolean).join(" · ") }),
+    a.body ? h("div", { class: "ca-body", text: a.body }) : null,
+  ), { empty: "暂无公告", action: can("announcement.publish") ? btn("发布公告", () => void run(() => editAnnouncement(null)), { primary: true }) : null });
+
+  const renderCalendar = () => {
+    const now = Date.now();
+    const events = [...state.data.events].sort((a, b) => String(a.start).localeCompare(String(b.start)));
+    const sectionEl = section("班级日程", events, (ev) => {
       const endTs = ev.end ? new Date(ev.end).getTime() : NaN;
       const past = Number.isFinite(endTs) && endTs < now;
       return h("article", { class: `ca-card${past ? " ca-muted" : ""}` },
         h("div", { class: "ca-card-head" },
           h("h3", { class: "ca-card-title", text: ev.title }),
           ev.category ? h("span", { class: "ca-tag", text: ev.category }) : null,
+          ev.audience?.roles?.length ? h("span", { class: "ca-tag ca-pin", text: `受众：${ev.audience.roles.join("/")}` }) : null,
+          ev.recurrence?.rrule ? h("span", { class: "ca-tag", text: "重复" }) : null,
           past ? h("span", { class: "ca-tag", text: "已结束" }) : null,
+          h("div", { class: "ca-card-actions" },
+            can("calendar.manage") ? btn("编辑", () => void run(() => editEvent(ev)), { small: true }) : null,
+            can("calendar.manage") ? btn("删除", () => void run(() => removeEvent(ev)), { small: true, danger: true }) : null,
+          ),
         ),
-        h("div", { class: "ca-sub", text: [ev.allDay ? fmtDate(ev.start) : fmtDateTime(ev.start), ev.location].filter(Boolean).join(" · ") }),
-        ev.description ? h("div", { class: "ca-body", text: excerpt(ev.description, 160) }) : null,
+        h("div", { class: "ca-sub", text: [ev.allDay ? fmtDate(ev.start) : `${fmtDateTime(ev.start)}${ev.end ? " – " + fmtDateTime(ev.end) : ""}`, ev.location].filter(Boolean).join(" · ") }),
+        ev.description ? h("div", { class: "ca-body", text: excerpt(ev.description, 200) }) : null,
+        ev.recurrence?.rrule ? h("div", { class: "ca-sub", text: `重复规则：${ev.recurrence.rrule}` }) : null,
       );
-    }, "暂无班级日程"));
+    }, { empty: "暂无班级日程", action: can("calendar.manage") ? btn("新建日程", () => void run(() => editEvent(null)), { primary: true }) : null });
+    return h("div", {}, can("calendar.manage") ? null : h("div", { class: "ca-banner", text: "当前身份只读：你的角色没有 calendar.manage 权限。" }), sectionEl);
+  };
 
-    nodes.push(section("任务", data.tasks, (t) => {
-      const done = /done|closed|completed/i.test(t.status);
-      return h("article", { class: `ca-card${done ? " ca-muted" : ""}` },
+  const renderTasks = () => section("任务", state.data.tasks, (t) => {
+    const done = /done|closed|completed/i.test(t.status);
+    return h("article", { class: `ca-card${done ? " ca-muted" : ""}` },
+      h("div", { class: "ca-card-head" },
+        h("h3", { class: "ca-card-title", text: t.title }),
+        h("span", { class: "ca-tag", text: done ? "已完成" : t.status === "open" ? "进行中" : t.status }),
+        t.due ? h("span", { class: "ca-tag ca-due", text: `截止 ${fmtDate(t.due)}` }) : null,
+        h("div", { class: "ca-card-actions" },
+          can("task.manage") ? btn("编辑", () => void run(() => editTask(t)), { small: true }) : null,
+          can("task.manage") ? btn("删除", () => void run(() => removeTask(t)), { small: true, danger: true }) : null,
+        ),
+      ),
+      t.assignees?.length ? h("div", { class: "ca-sub", text: `负责人：${t.assignees.join("、")}` }) : null,
+      t.description ? h("div", { class: "ca-body", text: excerpt(t.description, 200) }) : null,
+    );
+  }, { empty: "暂无班务任务", action: can("task.manage") ? btn("新建任务", () => void run(() => editTask(null)), { primary: true }) : null });
+
+  const renderResources = () => {
+    const d = state.data;
+    const path = state.materialsPath || "/";
+    const parentPath = path === "/" ? null : normalizeRoot(path.split("/").slice(0, -1).join("/") || "/");
+    const materialRows = state.materialsEntries.map((e) => h("div", { class: "ca-file-row", key: e.name },
+      h("button", {
+        class: "ca-file-btn",
+        onclick: () => {
+          if (e.kind === "dir") void openMaterials(normalizeRoot(`${path}/${e.name}`));
+          else void previewMaterial(e);
+        },
+      }, `${e.kind === "dir" ? "📁 " : "📄 "}${e.name}${e.kind === "file" && e.size ? `（${fmtSize(e.size)}）` : ""}`),
+      e.kind === "file" ? btn("下载", () => void downloadMaterial(e), { small: true }) : null,
+    ));
+    return h("div", {},
+      h("section", { class: "ca-section" },
+        h("div", { class: "ca-section-head" },
+          h("h2", {}, "资料库（materials）", h("span", { class: "ca-count", text: String(state.materialsEntries.length) })),
+          btn("刷新目录", () => void openMaterials(path), { small: true }),
+        ),
+        h("div", { class: "ca-row" },
+          parentPath != null ? btn("↑ 上级目录", () => void openMaterials(parentPath), { small: true }) : null,
+          h("span", { class: "ca-sub", text: `当前路径：materials${path === "/" ? "" : path}` }),
+        ),
+        state.materialsError ? h("div", { class: "ca-banner ca-warn", text: state.materialsError }) : null,
+        state.materialsLoading ? h("div", { class: "ca-loading", text: "加载中…" }) : null,
+        materialRows.length ? h("div", {}, materialRows) : (state.materialsLoading ? null : h("div", { class: "ca-empty", text: state.materialsError || "materials 目录为空，可在云盘网页端上传课件/资料文件" })),
+      ),
+      state.preview ? h("div", { class: "ca-section" },
+        h("div", { class: "ca-section-head" },
+          h("h2", {}, `预览：${state.preview.name}`),
+          btn("关闭预览", () => { state.preview = null; render(); }, { small: true }),
+        ),
+        h("div", { class: "ca-pre", text: state.preview.content }),
+      ) : null,
+      section("资料索引", d.resources, (r) => h("article", { class: "ca-card" },
         h("div", { class: "ca-card-head" },
-          h("h3", { class: "ca-card-title", text: t.title }),
-          h("span", { class: "ca-tag", text: done ? "已完成" : t.status === "open" ? "进行中" : t.status }),
-          t.due ? h("span", { class: "ca-tag ca-due", text: `截止 ${fmtDate(t.due)}` }) : null,
+          h("h3", { class: "ca-card-title", text: r.title }),
+          r.course ? h("span", { class: "ca-tag", text: r.course }) : null,
+          r.kind ? h("span", { class: "ca-tag", text: r.kind }) : null,
+          ...(r.tags || []).map((t) => h("span", { class: "ca-tag", text: `#${t}` })),
+          h("div", { class: "ca-card-actions" },
+            can("resource.manage") ? btn("编辑", () => void run(() => editResource(r)), { small: true }) : null,
+            can("resource.manage") ? btn("删除", () => void run(() => removeResource(r)), { small: true, danger: true }) : null,
+          ),
         ),
-        t.assignees?.length ? h("div", { class: "ca-sub", text: `负责人：${t.assignees.join("、")}` }) : null,
-      );
-    }, "暂无班务任务"));
+        r.description ? h("div", { class: "ca-body", text: excerpt(r.description, 160) }) : null,
+        r.path ? h("div", { class: "ca-sub", text: `位置：${r.library}:${r.path}` }) : null,
+      ), { empty: "暂无资料索引", action: can("resource.manage") ? btn("新增资料索引", () => void run(() => editResource(null)), { primary: true }) : null }),
+    );
+  };
 
-    nodes.push(section("资料索引", data.resources, (r) => h("article", { class: "ca-card" },
-      h("div", { class: "ca-card-head" },
-        h("h3", { class: "ca-card-title", text: r.title }),
-        r.course ? h("span", { class: "ca-tag", text: r.course }) : null,
-        r.kind ? h("span", { class: "ca-tag", text: r.kind }) : null,
-        ...(r.tags || []).map((t) => h("span", { class: "ca-tag", text: `#${t}` })),
+  const renderMemory = () => section("共同记忆", state.data.memories, (m) => h("article", { class: "ca-card" },
+    h("div", { class: "ca-card-head" },
+      h("h3", { class: "ca-card-title", text: m.title }),
+      ...(m.tags || []).map((t) => h("span", { class: "ca-tag", text: `#${t}` })),
+      h("div", { class: "ca-card-actions" },
+        can("memory.publish") ? btn("编辑", () => void run(() => editMemory(m)), { small: true }) : null,
+        can("memory.publish") ? btn("删除", () => void run(() => removeMemory(m)), { small: true, danger: true }) : null,
       ),
-      r.description ? h("div", { class: "ca-body", text: excerpt(r.description, 160) }) : null,
-      r.path ? h("div", { class: "ca-sub", text: `位置：${r.library ? `${r.library}:` : ""}${r.path}` }) : null,
-    ), "暂无资料索引"));
+    ),
+    h("div", { class: "ca-sub", text: [fmtDate(m.date), m.author].filter(Boolean).join(" · ") }),
+    m.body ? h("div", { class: "ca-body", text: m.body }) : null,
+  ), { empty: "暂无共同记忆", action: can("memory.publish") ? btn("发布记忆", () => void run(() => editMemory(null)), { primary: true }) : null });
 
-    nodes.push(section("共同记忆", data.memories, (m) => h("article", { class: "ca-card" },
+  const renderActivities = () => section("活动记录", state.data.activities, (a) => {
+    const ev = state.data.events.find((x) => x.id === a.eventId);
+    const mems = (a.memoryIds || []).map((id) => state.data.memories.find((m) => m.id === id)).filter(Boolean);
+    const res = (a.resourceIds || []).map((id) => state.data.resources.find((r) => r.id === id)).filter(Boolean);
+    const statusLabel = a.status === "held" ? "已举办" : a.status === "cancelled" ? "已取消" : "筹备中";
+    return h("article", { class: "ca-card" },
       h("div", { class: "ca-card-head" },
-        h("h3", { class: "ca-card-title", text: m.title }),
-        ...(m.tags || []).map((t) => h("span", { class: "ca-tag", text: `#${t}` })),
+        h("h3", { class: "ca-card-title", text: a.title }),
+        h("span", { class: "ca-tag", text: statusLabel }),
+        h("span", { class: "ca-tag", text: fmtDate(a.date) }),
+        h("div", { class: "ca-card-actions" },
+          can("activity.manage") ? btn("编辑", () => void run(() => editActivity(a)), { small: true }) : null,
+          can("activity.manage") ? btn("删除", () => void run(() => removeActivity(a)), { small: true, danger: true }) : null,
+        ),
       ),
-      h("div", { class: "ca-sub", text: [fmtDate(m.date), m.author].filter(Boolean).join(" · ") }),
-      m.body ? h("div", { class: "ca-body", text: excerpt(m.body, 180) }) : null,
-    ), "暂无共同记忆"));
+      a.summary ? h("div", { class: "ca-body", text: a.summary }) : null,
+      h("div", { class: "ca-sub", text: ev ? `关联日程：${ev.title}（${fmtDateTime(ev.start)}）` : (a.eventId ? `关联日程 ID：${a.eventId}` : "未关联日程") }),
+      mems.length ? h("div", { class: "ca-sub", text: `关联记忆：${mems.map((m) => m.title).join("、")}` }) : null,
+      res.length ? h("div", { class: "ca-sub", text: `关联资料：${res.map((r) => r.title).join("、")}` }) : null,
+    );
+  }, { empty: "暂无活动记录", action: can("activity.manage") ? btn("新建活动记录", () => void run(() => editActivity(null)), { primary: true }) : null });
 
-    nodes.push(h("div", {
-      class: "ca-foot",
-      text: `上次同步：${fmtDateTime(new Date(data.syncedAt).toISOString())}${state.loading ? "（正在刷新…）" : ""}`,
-    }));
-    return h("div", {}, nodes);
+  const renderMeetings = () => section("班委会议", state.data.meetings, (m) => h("article", { class: "ca-card" },
+    h("div", { class: "ca-card-head" },
+      h("h3", { class: "ca-card-title", text: m.title }),
+      h("span", { class: "ca-tag", text: fmtDate(m.date) }),
+      h("div", { class: "ca-card-actions" },
+        can("meeting.manage") ? btn("编辑", () => void run(() => editMeeting(m)), { small: true }) : null,
+        can("meeting.manage") ? btn("删除", () => void run(() => removeMeeting(m)), { small: true, danger: true }) : null,
+      ),
+    ),
+    m.attendees?.length ? h("div", { class: "ca-sub", text: `参会：${m.attendees.join("、")}` }) : null,
+    m.agenda?.length ? h("div", { class: "ca-body", text: `议程：\n${m.agenda.map((x, i) => `${i + 1}. ${x.title || x}`).join("\n")}` }) : null,
+    m.actionItems?.length ? h("div", { class: "ca-body", text: `行动项：\n${m.actionItems.map((x, i) => `${i + 1}. ${x.text}${x.taskId ? "（已转任务）" : ""}`).join("\n")}` }) : null,
+    m.actionItems?.some((x) => x && x.text && !x.taskId) && can("task.manage")
+      ? h("div", { class: "ca-row" }, btn("行动项转任务", () => void run(() => meetingActionsToTasks(m)), { small: true, primary: true }))
+      : null,
+    m.minutes ? h("div", { class: "ca-body", text: `纪要：\n${m.minutes}` }) : null,
+  ), { empty: "暂无班委会议记录", action: can("meeting.manage") ? btn("新建会议记录", () => void run(() => editMeeting(null)), { primary: true }) : null });
+
+  const renderSurveys = () => section("问卷 / 报名链接", state.data.surveys, (s) => h("article", { class: "ca-card" },
+    h("div", { class: "ca-card-head" },
+      h("h3", { class: "ca-card-title", text: s.title }),
+      s.deadline ? h("span", { class: "ca-tag ca-due", text: `截止 ${fmtDate(s.deadline)}` }) : null,
+      h("div", { class: "ca-card-actions" },
+        btn("复制链接", () => void copyText(s.url), { small: true }),
+        can("survey.manage") ? btn("编辑", () => void run(() => editSurvey(s)), { small: true }) : null,
+        can("survey.manage") ? btn("删除", () => void run(() => removeSurvey(s)), { small: true, danger: true }) : null,
+      ),
+    ),
+    h("div", { class: "ca-body" }, h("a", { class: "ca-link", href: s.url, target: "_blank", rel: "noreferrer", text: s.url })),
+    s.description ? h("div", { class: "ca-body", text: s.description }) : null,
+  ), { empty: "暂无问卷/报名链接", action: can("survey.manage") ? btn("添加问卷链接", () => void run(() => editSurvey(null)), { primary: true }) : null });
+
+  const renderRoles = () => {
+    const d = state.data;
+    const roleDefs = d.roles || DEFAULT_ROLES;
+    const roleList = Object.entries(roleDefs).map(([k, v]) => h("span", { class: "ca-tag", text: `${k} = ${v.label}` }));
+    return h("div", {},
+      h("div", { class: "ca-banner" },
+        h("div", { text: `我的身份：${d.me?.displayName || d.me?.memberId || "未登记"}（${(d.me?.roleLabels || []).join(" / ") || "成员"}）` }),
+        h("div", { text: `我的权限：${(d.me?.capabilities || []).join(", ") || "只读"}` }),
+      ),
+      idBox(),
+      h("div", { class: "ca-row" },
+        binding?.groupId ? h("span", { class: "ca-sub", text: `当前群组 ID：${binding.groupId}` }) : h("span", { class: "ca-sub", text: "尚未设置群组 ID（不能批量加成员）" }),
+        btn("设置群组 ID", () => void run(setGroupId), { small: true }),
+        can("member.manage") ? btn("添加群组成员", () => void run(addMembers), { small: true, primary: true }) : null,
+      ),
+      h("div", { class: "ca-sub", text: "说明：学生先在「班级」插件设置页复制自己的「云盘账号标识 (@auth.local)」，发给班委后由班委添加进群组；随后学生重新打开插件即可看到班级资料库。" }),
+      h("div", { class: "ca-row" }, roleList),
+      section("成员与角色", d.members, (m) => h("article", { class: "ca-card" },
+        h("div", { class: "ca-card-head" },
+          h("h3", { class: "ca-card-title", text: m.displayName || m.id }),
+          ...(m.roles || []).map((r) => h("span", { class: "ca-tag ca-pin", text: roleDefs[r]?.label || r })),
+          h("div", { class: "ca-card-actions" },
+            (can("role.manage") || can("member.manage")) ? btn("编辑", () => void run(() => editMember(m)), { small: true }) : null,
+          ),
+        ),
+        h("div", { class: "ca-sub", text: `账号标识：${m.accountId || "（未填写）"} · 成员 ID：${m.id}` }),
+      ), { empty: "暂无登记成员", action: (can("role.manage") || can("member.manage")) ? btn("登记成员", () => void run(() => editMember(null)), { primary: true }) : null }),
+    );
+  };
+
+  const renderMain = () => {
+    const d = state.data;
+    if (!d) return state.loading ? h("div", { class: "ca-loading", text: "正在从云盘同步班务数据…" }) : h("div", { class: "ca-empty", text: "尚无数据，点击「刷新」开始同步。" });
+    const tabs = [
+      ["overview", "总览"], ["announcements", "公告"], ["calendar", "日程"], ["tasks", "任务"],
+      ["resources", "资料库"], ["memory", "共同记忆"], ["activities", "活动"], ["meetings", "会议"], ["surveys", "问卷"], ["roles", "成员与角色"],
+    ];
+    const nav = h("div", { class: "ca-nav" }, tabs.map(([id, label]) => h("button", {
+      class: `ca-nav-btn${state.tab === id ? " is-active" : ""}`,
+      onclick: () => setTab(id),
+      text: label,
+    })));
+    let body;
+    switch (state.tab) {
+      case "announcements": body = renderAnnouncements(); break;
+      case "calendar": body = renderCalendar(); break;
+      case "tasks": body = renderTasks(); break;
+      case "resources": body = renderResources(); break;
+      case "memory": body = renderMemory(); break;
+      case "activities": body = renderActivities(); break;
+      case "meetings": body = renderMeetings(); break;
+      case "surveys": body = renderSurveys(); break;
+      case "roles": body = renderRoles(); break;
+      default: body = renderOverview();
+    }
+    const banners = [];
+    if (d.classError && d.classError.includes("meta/class.json")) banners.push(h("div", { class: "ca-banner ca-warn", text: "该资料库可能尚未初始化班务结构（未找到 meta/class.json）。" }));
+    else if (d.classError && !d.classInfo) banners.push(h("div", { class: "ca-banner ca-warn", text: `读取 meta/class.json 失败：${d.classError}` }));
+    if (Array.isArray(d.issues) && d.issues.length) banners.push(h("div", { class: "ca-banner ca-warn", text: `有 ${d.issues.length} 个文件解析失败：${excerpt(d.issues.join("；"), 240)}` }));
+    return h("div", {}, banners, nav, body);
   };
 
   const render = () => {
@@ -876,6 +1697,7 @@ export default async function activate(ctx) {
     rootEl.innerHTML = "";
     const content = [];
     if (state.error) content.push(h("div", { class: "ca-banner ca-error", text: state.error }));
+    if (state.notice) content.push(h("div", { class: "ca-banner ca-ok", text: state.notice }));
     content.push(binding ? renderMain() : renderSetup());
     rootEl.append(h("div", { class: "ca-root" }, renderHeader(), content));
   };
@@ -887,6 +1709,7 @@ export default async function activate(ctx) {
     render();
     if (binding) {
       if (!state.data || Date.now() - state.lastSyncAt > 60_000) void loadData();
+      if (state.tab === "resources") void openMaterials(state.materialsPath);
     } else if (!state.reposLoaded && !state.reposLoading) {
       void loadRepos();
     }
@@ -923,17 +1746,15 @@ export default async function activate(ctx) {
   }
 
   const summary = () => {
-    if (!binding) return { text: "尚未绑定班级资料库，请打开「班务」页面选择资料库。" };
-    if (!state.data) return { text: "班务数据尚未同步，请打开「班务」页面或执行「刷新班务数据」命令。" };
+    if (!binding) return { text: "尚未绑定班级资料库，请打开「班级」页面选择资料库。" };
+    if (!state.data) return { text: "班务数据尚未同步，请打开「班级」页面或执行「刷新班务数据」命令。" };
     const d = state.data;
     const info = d.classInfo;
     const upcoming = d.events.filter((ev) => {
       const ts = new Date(ev.start).getTime();
       return Number.isFinite(ts) && ts >= Date.now() - 24 * 3600 * 1000;
     }).slice(0, 5);
-    const meText = d.me
-      ? `${d.me.displayName || d.me.memberId || d.accountName || "当前账号"}（${(d.me.roleLabels || []).join(" / ") || "成员"}）`
-      : "";
+    const meText = d.me ? `${d.me.displayName || d.me.memberId || d.accountName || "当前账号"}（${(d.me.roleLabels || []).join(" / ") || "成员"}）` : "";
     return {
       text: `${info?.name || binding.repoName || "班级"} · 班务摘要`,
       markdown: `${info?.currentTermId ? `当前学期：${info.currentTermId}\n\n` : ""}上次同步：${fmtDateTime(new Date(d.syncedAt).toISOString())}`,
@@ -944,24 +1765,24 @@ export default async function activate(ctx) {
         { k: "任务", v: String(d.tasks.length) },
         { k: "资料", v: String(d.resources.length) },
         { k: "共同记忆", v: String(d.memories.length) },
+        { k: "活动", v: String(d.activities.length) },
+        { k: "会议", v: String(d.meetings.length) },
+        { k: "问卷", v: String(d.surveys.length) },
       ],
-      items: upcoming.map((ev) => ({
-        title: ev.title,
-        subtitle: [fmtDateTime(ev.start), ev.location].filter(Boolean).join(" · "),
-      })),
+      items: upcoming.map((ev) => ({ title: ev.title, subtitle: [fmtDateTime(ev.start), ev.location].filter(Boolean).join(" · ") })),
     };
   };
 
   ctx.registerCommand({ id: "summary", title: "查看班务摘要" }, () => summary());
   ctx.registerCommand({ id: "refresh", title: "刷新班务数据" }, async () => {
-    if (!binding) return "尚未绑定班级资料库，请先打开「班务」页面选择资料库。";
+    if (!binding) return "尚未绑定班级资料库，请先打开「班级」页面选择资料库。";
     await loadData();
     if (state.error) return `刷新失败：${state.error}`;
     const d = state.data;
     return `已刷新：公告 ${d?.announcements.length ?? 0} 条、日程 ${d?.events.length ?? 0} 条、任务 ${d?.tasks.length ?? 0} 条、资料 ${d?.resources.length ?? 0} 条、记忆 ${d?.memories.length ?? 0} 条。`;
   });
 
-  ctx.log?.("onethu.class-affairs 已加载（只读班务看板）");
+  ctx.log?.("onethu.class-affairs 已加载（班务插件 0.2.0）");
 
   return {
     dispose() {
