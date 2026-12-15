@@ -1,7 +1,7 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "班务",
-  version: "0.3.2",
+  version: "0.3.3",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
@@ -164,6 +164,37 @@ const CSS = `
 [data-plg="onethu.class-affairs"] .ca-cal-cell.is-today .ca-cal-cellnum { color: var(--primary, #1f6feb); }
 [data-plg="onethu.class-affairs"] .ca-cal-cell .ca-cal-item { font-size: 10.5px; padding: 2px 4px; }
 [data-plg="onethu.class-affairs"] .ca-cal-more { font-size: 10.5px; color: var(--text-3, #6e7781); }
+[data-plg="onethu.class-affairs"] .ca-explorer { display: flex; gap: 12px; align-items: flex-start; }
+[data-plg="onethu.class-affairs"] .ca-exp-side { width: 170px; flex: none; border: 1px solid var(--border-soft, #e5e7eb); border-radius: 12px; background: var(--surface, #fff); padding: 8px; display: flex; flex-direction: column; gap: 2px; }
+[data-plg="onethu.class-affairs"] .ca-exp-side-title { font-size: 11.5px; color: var(--text-3, #6e7781); padding: 4px 6px; }
+[data-plg="onethu.class-affairs"] .ca-exp-place { appearance: none; text-align: left; border: none; background: transparent; color: var(--text-1, #1f2328); border-radius: 7px; padding: 5px 8px; font-size: 12.5px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-plg="onethu.class-affairs"] .ca-exp-place:hover { background: var(--hover, rgba(127,127,127,.1)); }
+[data-plg="onethu.class-affairs"] .ca-exp-place.is-active { background: var(--primary-soft, rgba(31,111,235,.12)); color: var(--primary, #1f6feb); font-weight: 600; }
+[data-plg="onethu.class-affairs"] .ca-exp-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+[data-plg="onethu.class-affairs"] .ca-exp-body { display: flex; gap: 10px; align-items: flex-start; }
+[data-plg="onethu.class-affairs"] .ca-exp-body > .ca-exp-list { flex: 1; min-width: 0; }
+[data-plg="onethu.class-affairs"] .ca-exp-preview { width: 330px; flex: none; }
+[data-plg="onethu.class-affairs"] .ca-exp-crumbs { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 12.5px; }
+[data-plg="onethu.class-affairs"] .ca-exp-crumb { appearance: none; border: none; background: transparent; color: var(--primary, #1f6feb); cursor: pointer; font: inherit; padding: 2px 4px; border-radius: 4px; }
+[data-plg="onethu.class-affairs"] .ca-exp-crumb:hover { background: var(--hover, rgba(127,127,127,.1)); }
+[data-plg="onethu.class-affairs"] .ca-exp-crumb-sep { color: var(--text-3, #6e7781); }
+[data-plg="onethu.class-affairs"] .ca-exp-list { border: 1px solid var(--border-soft, #e5e7eb); border-radius: 12px; overflow: hidden; background: var(--surface, #fff); }
+[data-plg="onethu.class-affairs"] .ca-exp-row { display: flex; align-items: center; gap: 8px; padding: 7px 12px; border-bottom: 1px solid var(--border-soft, #eef1f5); font-size: 13px; cursor: pointer; }
+[data-plg="onethu.class-affairs"] .ca-exp-row:last-child { border-bottom: none; }
+[data-plg="onethu.class-affairs"] .ca-exp-row:not(.ca-exp-header):hover { background: var(--hover, rgba(127,127,127,.06)); }
+[data-plg="onethu.class-affairs"] .ca-exp-row.is-selected { background: var(--primary-soft, rgba(31,111,235,.1)); }
+[data-plg="onethu.class-affairs"] .ca-exp-header { background: var(--surface-2, #f6f8fa); color: var(--text-2, #57606a); font-size: 12px; font-weight: 600; cursor: default; }
+[data-plg="onethu.class-affairs"] .ca-exp-col-name { flex: 1; min-width: 120px; display: flex; align-items: center; gap: 7px; overflow: hidden; }
+[data-plg="onethu.class-affairs"] .ca-exp-name-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-plg="onethu.class-affairs"] .ca-exp-icon { flex: none; }
+[data-plg="onethu.class-affairs"] .ca-exp-col-size { width: 84px; flex: none; color: var(--text-2, #57606a); }
+[data-plg="onethu.class-affairs"] .ca-exp-col-time { width: 128px; flex: none; color: var(--text-2, #57606a); font-size: 12px; }
+[data-plg="onethu.class-affairs"] .ca-exp-col-type { width: 70px; flex: none; color: var(--text-3, #6e7781); font-size: 12px; }
+[data-plg="onethu.class-affairs"] .ca-exp-col-ops { width: 112px; flex: none; display: flex; gap: 4px; justify-content: flex-end; }
+[data-plg="onethu.class-affairs"] .ca-exp-preview { border: 1px solid var(--border-soft, #e5e7eb); border-radius: 12px; background: var(--surface, #fff); padding: 10px 12px; }
+[data-plg="onethu.class-affairs"] .ca-exp-preview-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: 13px; }
+[data-plg="onethu.class-affairs"] .ca-exp-preview-text { max-height: 480px; }
+[data-plg="onethu.class-affairs"] .ca-exp-preview-img { max-width: 100%; max-height: 480px; border-radius: 8px; display: block; margin: 0 auto; }
 `;
 
 export default async function activate(ctx) {
@@ -209,6 +240,9 @@ export default async function activate(ctx) {
     materialsEntries: [],
     materialsLoading: false,
     materialsError: "",
+    materialsRootEntries: [],
+    materialsRootLoaded: false,
+    resourcesMode: "files",
     uploading: false,
     preview: null,
     albumOpen: null,
@@ -1049,6 +1083,12 @@ export default async function activate(ctx) {
     render();
     try {
       state.materialsEntries = await api.cloud.list(binding.repoId, joinRoot(binding.rootPath, rel));
+      if (!state.materialsRootLoaded || state.materialsPath === "/") {
+        try {
+          state.materialsRootEntries = await api.cloud.list(binding.repoId, joinRoot(binding.rootPath, "materials"));
+          state.materialsRootLoaded = true;
+        } catch { state.materialsRootEntries = []; state.materialsRootLoaded = true; }
+      }
     } catch (e) {
       state.materialsEntries = [];
       state.materialsError = friendlyError(e);
@@ -1263,20 +1303,57 @@ export default async function activate(ctx) {
   };
   const previewMaterial = async (entry) => {
     const path = normalizeRoot(`${state.materialsPath}/${entry.name}`);
-    if (!/\.(md|txt|json|csv|ya?ml)$/i.test(entry.name)) {
-      state.notice = `该文件不是文本预览类型：${entry.name}（可点击下载）`;
+    const isText = /\.(md|txt|json|csv|ya?ml|log|xml|html?|css|js|ts|py|java|c|cpp|h|tex)$/i.test(entry.name);
+    const isImg = /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(entry.name);
+    if (isImg && typeof api.cloud.readBase64 === "function") {
+      state.preview = { name: entry.name, mode: "image", content: "", dataUrl: "" };
+      render();
+      try {
+        const b64 = await api.cloud.readBase64(binding.repoId, joinRoot(binding.rootPath, `materials${path}`), 5 * 1024 * 1024);
+        const ext = (entry.name.split(".").pop() || "png").toLowerCase();
+        const mime = ext === "jpg" ? "jpeg" : ext;
+        state.preview = { name: entry.name, mode: "image", content: "", dataUrl: `data:image/${mime};base64,${b64}` };
+      } catch (e) {
+        state.preview = { name: entry.name, mode: "text", content: `图片读取失败：${friendlyError(e)}` };
+      }
       render();
       return;
     }
-    state.preview = { name: entry.name, content: "读取中…" };
+    if (!isText) {
+      state.preview = { name: entry.name, mode: "text", content: `「${entry.name}」不是文本/图片预览类型，可点击下载后查看。` };
+      render();
+      return;
+    }
+    state.preview = { name: entry.name, mode: "text", content: "读取中…" };
     render();
     try {
       const content = await api.cloud.readText(binding.repoId, joinRoot(binding.rootPath, `materials${path}`), 256 * 1024);
-      state.preview = { name: entry.name, content };
+      state.preview = { name: entry.name, mode: "text", content };
     } catch (e) {
-      state.preview = { name: entry.name, content: `读取失败：${friendlyError(e)}` };
+      state.preview = { name: entry.name, mode: "text", content: `读取失败：${friendlyError(e)}` };
     }
     render();
+  };
+  const createMaterialFolder = async () => {
+    if (!can("resource.manage")) throw new Error("当前身份没有管理资料权限（resource.manage）");
+    const f = await askForm("新建文件夹", [{ key: "name", label: "文件夹名称", required: true, placeholder: "例如：高等数学" }]);
+    if (!f) return;
+    const name = String(f.name || "").trim();
+    if (!name || name === "." || name === ".." || /[\\/]/.test(name)) throw new Error("文件夹名称无效");
+    const path = normalizeRoot(`${state.materialsPath}/${name}`);
+    await api.cloud.mkdir(binding.repoId, joinRoot(binding.rootPath, `materials${path}`));
+    state.notice = `已创建文件夹：materials${path}`;
+    await openMaterials(state.materialsPath);
+  };
+  const deleteMaterialEntry = async (entry) => {
+    if (!can("resource.manage")) throw new Error("当前身份没有管理资料权限（resource.manage）");
+    const kind = entry.kind === "dir" ? "dir" : "file";
+    if (!(await confirmAsk(`删除${kind === "dir" ? "文件夹" : "文件"}「${entry.name}」${kind === "dir" ? "（将递归删除其中全部内容）" : ""}？`, { danger: true, title: "删除", confirmText: "删除" }))) return;
+    const path = normalizeRoot(`${state.materialsPath}/${entry.name}`);
+    await api.cloud.remove(binding.repoId, joinRoot(binding.rootPath, `materials${path}`), kind);
+    if (state.preview?.name === entry.name) state.preview = null;
+    state.notice = `已删除：${entry.name}`;
+    await openMaterials(state.materialsPath);
   };
   const downloadMaterial = async (entry) => {
     const path = normalizeRoot(`${state.materialsPath}/${entry.name}`);
@@ -2224,53 +2301,13 @@ export default async function activate(ctx) {
     );
   }, { empty: "暂无班务任务", action: can("task.manage") ? btn("新建任务", () => void run(() => editTask(null)), { primary: true }) : null });
 
-  const renderResources = () => {
+  const renderResourceIndex = () => {
     const d = state.data;
-    const path = state.materialsPath || "/";
-    const parentPath = path === "/" ? null : normalizeRoot(path.split("/").slice(0, -1).join("/") || "/");
-    const materialRows = state.materialsEntries.map((e) => h("div", { class: "ca-file-row", key: e.name },
-      h("button", {
-        class: "ca-file-btn",
-        onclick: () => {
-          if (e.kind === "dir") void openMaterials(normalizeRoot(`${path}/${e.name}`));
-          else void previewMaterial(e);
-        },
-      }, `${e.kind === "dir" ? "📁 " : "📄 "}${e.name}${e.kind === "file" && e.size ? `（${fmtSize(e.size)}）` : ""}`),
-      e.kind === "file" ? btn("下载", () => void downloadMaterial(e), { small: true }) : null,
-    ));
     return h("div", {},
-      h("section", { class: "ca-section" },
-        h("div", { class: "ca-section-head" },
-          h("h2", {}, "资料库（materials）", h("span", { class: "ca-count", text: String(state.materialsEntries.length) })),
-          h("div", { class: "ca-actions" },
-            can("resource.manage") ? h("label", { class: "ca-btn ca-small", style: "cursor:pointer" },
-              state.uploading ? "上传中…" : "上传文件",
-              h("input", {
-                type: "file",
-                multiple: true,
-                style: "display:none",
-                disabled: state.uploading,
-                onchange: (ev) => { const fs = ev.target?.files; if (fs && fs.length) void uploadMaterials(fs); ev.target.value = ""; },
-              }),
-            ) : null,
-            btn("刷新目录", () => void openMaterials(path), { small: true }),
-          ),
-        ),
-        h("div", { class: "ca-row" },
-          parentPath != null ? btn("↑ 上级目录", () => void openMaterials(parentPath), { small: true }) : null,
-          h("span", { class: "ca-sub", text: `当前路径：materials${path === "/" ? "" : path}` }),
-        ),
-        state.materialsError ? h("div", { class: "ca-banner ca-warn", text: state.materialsError }) : null,
-        state.materialsLoading ? h("div", { class: "ca-loading", text: "加载中…" }) : null,
-        materialRows.length ? h("div", {}, materialRows) : (state.materialsLoading ? null : h("div", { class: "ca-empty", text: state.materialsError || "materials 目录为空，可在云盘网页端上传课件/资料文件" })),
+      h("div", { class: "ca-row" },
+        btn("← 文件管理", () => { state.resourcesMode = "files"; render(); }, { small: true }),
+        h("span", { class: "ca-sub", text: "资料索引：给资料添加课程/类型/标签说明" }),
       ),
-      state.preview ? h("div", { class: "ca-section" },
-        h("div", { class: "ca-section-head" },
-          h("h2", {}, `预览：${state.preview.name}`),
-          btn("关闭预览", () => { state.preview = null; render(); }, { small: true }),
-        ),
-        h("div", { class: "ca-pre", text: state.preview.content }),
-      ) : null,
       section("资料索引", d.resources, (r) => h("article", { class: "ca-card" },
         h("div", { class: "ca-card-head" },
           h("h3", { class: "ca-card-title", text: r.title }),
@@ -2285,6 +2322,123 @@ export default async function activate(ctx) {
         r.description ? h("div", { class: "ca-body", text: excerpt(r.description, 160) }) : null,
         r.path ? h("div", { class: "ca-sub", text: `位置：${r.library}:${r.path}` }) : null,
       ), { empty: "暂无资料索引", action: can("resource.manage") ? btn("新增资料索引", () => void run(() => editResource(null)), { primary: true }) : null }),
+    );
+  };
+
+  const fileIconOf = (entry) => {
+    if (entry.kind === "dir") return "📁";
+    const name = String(entry.name || "");
+    if (isImageName(name)) return "🖼";
+    if (/\.(pdf)$/i.test(name)) return "📕";
+    if (/\.(docx?|odt|rtf)$/i.test(name)) return "📘";
+    if (/\.(xlsx?|csv|ods)$/i.test(name)) return "📗";
+    if (/\.(pptx?|key)$/i.test(name)) return "📙";
+    if (/\.(zip|rar|7z|tar|gz)$/i.test(name)) return "🗜";
+    if (/\.(mp4|mkv|mov|avi|webm)$/i.test(name)) return "🎬";
+    if (/\.(mp3|wav|flac|m4a|ogg)$/i.test(name)) return "🎵";
+    if (/\.(md|txt|json|ya?ml)$/i.test(name)) return "📝";
+    return "📄";
+  };
+
+  const renderResources = () => {
+    if (state.resourcesMode === "index") return renderResourceIndex();
+    const path = state.materialsPath || "/";
+    const parentPath = path === "/" ? null : normalizeRoot(path.split("/").slice(0, -1).join("/") || "/");
+    const segments = path === "/" ? [] : path.split("/").filter(Boolean);
+    const entries = [...state.materialsEntries].sort((a, b) => {
+      const da = a.kind === "dir" ? 0 : 1, db = b.kind === "dir" ? 0 : 1;
+      return da - db || String(a.name).localeCompare(String(b.name), "zh-CN");
+    });
+    const rootDirs = (state.materialsRootEntries || []).filter((e) => e.kind === "dir");
+    const side = h("aside", { class: "ca-exp-side" },
+      h("div", { class: "ca-exp-side-title", text: "位置" }),
+      h("button", { class: `ca-exp-place${path === "/" ? " is-active" : ""}`, onclick: () => void openMaterials("/") }, "🏠 materials"),
+      ...rootDirs.map((d) => h("button", {
+        class: `ca-exp-place${path === `/${d.name}` ? " is-active" : ""}`,
+        title: d.name,
+        onclick: () => void openMaterials(normalizeRoot(`/${d.name}`)),
+      }, `📁 ${d.name}`)),
+    );
+    const crumbs = h("div", { class: "ca-exp-crumbs" },
+      h("button", { class: "ca-exp-crumb", onclick: () => void openMaterials("/"), text: "materials" }),
+      ...segments.map((seg, i) => {
+        const segPath = "/" + segments.slice(0, i + 1).join("/");
+        return h("span", { class: "ca-exp-crumb-wrap" },
+          h("span", { class: "ca-exp-crumb-sep", text: "›" }),
+          h("button", { class: "ca-exp-crumb", onclick: () => void openMaterials(segPath), text: seg }),
+        );
+      }),
+    );
+    const toolbar = h("div", { class: "ca-cal-toolbar" },
+      btn("← 返回", () => { if (parentPath != null) void openMaterials(parentPath); }, { small: true, disabled: parentPath == null }),
+      btn("↑ 上一级", () => { if (parentPath != null) void openMaterials(parentPath); }, { small: true, disabled: parentPath == null }),
+      btn("刷新", () => void openMaterials(path), { small: true }),
+      can("resource.manage") ? h("label", { class: "ca-btn ca-small ca-primary", style: "cursor:pointer" },
+        state.uploading ? "上传中…" : "上传文件",
+        h("input", {
+          type: "file", multiple: true, style: "display:none", disabled: state.uploading,
+          onchange: (ev) => { const fs = ev.target?.files; if (fs && fs.length) void uploadMaterials(fs); ev.target.value = ""; },
+        }),
+      ) : null,
+      can("resource.manage") ? btn("新建文件夹", () => void run(createMaterialFolder), { small: true }) : null,
+      h("span", { style: "flex:1" }),
+      btn("资料索引", () => { state.resourcesMode = "index"; render(); }, { small: true }),
+    );
+    const headerRow = h("div", { class: "ca-exp-row ca-exp-header" },
+      h("span", { class: "ca-exp-col-name", text: "名称" }),
+      h("span", { class: "ca-exp-col-size", text: "大小" }),
+      h("span", { class: "ca-exp-col-time", text: "修改时间" }),
+      h("span", { class: "ca-exp-col-type", text: "类型" }),
+      h("span", { class: "ca-exp-col-ops", text: "操作" }),
+    );
+    const rows = entries.map((e) => {
+      const selected = state.preview && state.preview.name === e.name && state.preview.path === `${path}/${e.name}`;
+      const mtime = e.mtime ? fmtDateTime(new Date(e.mtime * 1000).toISOString()) : "—";
+      const typeText = e.kind === "dir" ? "文件夹" : ((String(e.name).split(".").pop() || "文件").toUpperCase().slice(0, 6) || "文件");
+      return h("div", {
+        class: `ca-exp-row${selected ? " is-selected" : ""}`,
+        onclick: () => {
+          if (e.kind === "dir") void openMaterials(normalizeRoot(`${path}/${e.name}`));
+          else { state.preview = state.preview ? { ...state.preview, path: `${path}/${e.name}` } : { path: `${path}/${e.name}` }; void previewMaterial(e); }
+        },
+      },
+        h("span", { class: "ca-exp-col-name" }, h("span", { class: "ca-exp-icon", text: fileIconOf(e) }), h("span", { class: "ca-exp-name-text", text: e.name, title: e.name })),
+        h("span", { class: "ca-exp-col-size", text: e.kind === "dir" ? "—" : (fmtSize(e.size) || "0 B") }),
+        h("span", { class: "ca-exp-col-time", text: mtime }),
+        h("span", { class: "ca-exp-col-type", text: typeText }),
+        h("span", { class: "ca-exp-col-ops" },
+          e.kind === "file" ? btn("下载", () => void downloadMaterial(e), { small: true }) : null,
+          can("resource.manage") ? btn("删除", () => void run(() => deleteMaterialEntry(e)), { small: true, danger: true }) : null,
+        ),
+      );
+    });
+    const previewPane = state.preview ? h("aside", { class: "ca-exp-preview" },
+      h("div", { class: "ca-exp-preview-head" },
+        h("strong", { text: state.preview.name }),
+        btn("关闭", () => { state.preview = null; render(); }, { small: true }),
+      ),
+      state.preview.mode === "image"
+        ? (state.preview.dataUrl
+            ? h("img", { class: "ca-exp-preview-img", src: state.preview.dataUrl, alt: state.preview.name })
+            : h("div", { class: "ca-loading", text: "图片读取中…" }))
+        : h("div", { class: "ca-pre ca-exp-preview-text", text: state.preview.content }),
+    ) : null;
+    return h("div", { class: "ca-explorer" },
+      side,
+      h("div", { class: "ca-exp-main" },
+        toolbar,
+        crumbs,
+        state.materialsError ? h("div", { class: "ca-banner ca-warn", text: state.materialsError }) : null,
+        h("div", { class: "ca-exp-body" },
+          h("div", { class: "ca-exp-list" },
+            headerRow,
+            state.materialsLoading ? h("div", { class: "ca-loading", text: "读取目录中…" }) : null,
+            !state.materialsLoading && rows.length === 0 ? h("div", { class: "ca-empty", text: "此文件夹为空，可点击「上传文件」或「新建文件夹」" }) : null,
+            ...rows,
+          ),
+          previewPane,
+        ),
+      ),
     );
   };
 
