@@ -1,7 +1,7 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "班务",
-  version: "0.3.11",
+  version: "0.3.13",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
@@ -19,7 +19,11 @@ const DEFAULT_ROLES = {
     capabilities: ["announcement.publish", "calendar.manage", "task.manage", "resource.manage", "memory.publish", "activity.manage", "meeting.manage", "survey.manage", "member.manage", "role.manage", "class.manage"],
   },
   classLeader: {
-    label: "班长/团支书",
+    label: "班长",
+    capabilities: [...LEADER_CAPABILITIES],
+  },
+  leagueSecretary: {
+    label: "团支书",
     capabilities: [...LEADER_CAPABILITIES],
   },
   partyGroupLeader: {
@@ -44,7 +48,7 @@ const DEFAULT_ACTIVITY_TEMPLATES = [
   { id: "class-practice", label: "班团实践 / 学期中实践", category: "实践", defaultStart: "09:00", defaultEnd: "17:00", audienceRoles: "", description: "班团实践活动：校内外参观、社会调研、走访访谈、学期中实践等。" },
   { id: "volunteer", label: "志愿服务", category: "志愿", defaultStart: "09:00", defaultEnd: "11:00", audienceRoles: "", description: "“清”年爱劳动、校园志愿服务、社区服务等。" },
   { id: "class-meeting", label: "班会", category: "班会", defaultStart: "19:00", defaultEnd: "20:30", audienceRoles: "", description: "班级事务通知、总结与讨论。" },
-  { id: "committee-meeting", label: "班委会", category: "班委会", defaultStart: "21:00", defaultEnd: "22:00", audienceRoles: "classLeader, partyGroupLeader, committee, counselor", description: "班委例会、工作分工与议事。" },
+  { id: "committee-meeting", label: "班委会", category: "班委会", defaultStart: "21:00", defaultEnd: "22:00", audienceRoles: "classLeader, leagueSecretary, partyGroupLeader, committee, counselor", description: "班委例会、工作分工与议事。" },
   { id: "class-activity", label: "班级团建 / 文体活动", category: "班级活动", defaultStart: "14:00", defaultEnd: "17:00", audienceRoles: "", description: "班级团建、出游、聚餐、文体比赛等。" },
   { id: "other", label: "其他活动", category: "其他", description: "" },
 ];
@@ -264,6 +268,7 @@ const CSS = `
 [data-plg="onethu.class-affairs"] .ca-role-tag { display: inline-block; font-size: 11px; line-height: 1.6; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border, #d0d7de); color: var(--text-2, #57606a); background: var(--surface-2, #f6f8fa); white-space: nowrap; }
 [data-plg="onethu.class-affairs"] .ca-role-tag.role-counselor { border-color: #7c3aed; color: #6d28d9; background: rgba(124,58,237,.1); }
 [data-plg="onethu.class-affairs"] .ca-role-tag.role-classLeader { border-color: #1f6feb; color: #1d4ed8; background: rgba(31,111,235,.1); }
+[data-plg="onethu.class-affairs"] .ca-role-tag.role-leagueSecretary { border-color: #2563eb; color: #1d4ed8; background: rgba(37,99,235,.1); }
 [data-plg="onethu.class-affairs"] .ca-role-tag.role-partyGroupLeader { border-color: #1f6feb; color: #1d4ed8; background: rgba(31,111,235,.1); }
 [data-plg="onethu.class-affairs"] .ca-role-tag.role-committee { border-color: #0d9488; color: #0f766e; background: rgba(13,148,136,.1); }
 [data-plg="onethu.class-affairs"] .ca-role-tag.role-member { border-color: var(--border, #d0d7de); color: var(--text-2, #57606a); background: var(--surface-2, #f6f8fa); }
@@ -619,6 +624,18 @@ export default async function activate(ctx) {
         roleDefs = parseRoleDefs(JSON.parse(rolesRaw));
       } catch { roleDefs = {}; }
       roleDefs = { ...DEFAULT_ROLES, ...roleDefs };
+      // 三驾马车（班长/团支书/党课小组长）权限完全一致（合并旧 roles.json 与默认能力集）
+      {
+        const leaderCaps = [...new Set([
+          ...LEADER_CAPABILITIES,
+          ...(roleDefs.classLeader?.capabilities || []),
+          ...(roleDefs.leagueSecretary?.capabilities || []),
+          ...(roleDefs.partyGroupLeader?.capabilities || []),
+        ])];
+        for (const key of ["classLeader", "leagueSecretary", "partyGroupLeader"]) {
+          roleDefs[key] = { ...DEFAULT_ROLES[key], ...(roleDefs[key] || {}), label: DEFAULT_ROLES[key].label, capabilities: [...leaderCaps] };
+        }
+      }
       let activityTemplates = DEFAULT_ACTIVITY_TEMPLATES;
       try {
         const tplRaw = await api.cloud.readText(current.repoId, joinRoot(current.rootPath, "meta/activity-templates.json"), 256 * 1024);
@@ -1041,7 +1058,7 @@ export default async function activate(ctx) {
       });
     }
     // 班委会自动识别为日程（仅班委/班长/辅导员可见）
-    const meetingAudience = { roles: ["classLeader", "partyGroupLeader", "committee", "counselor"], members: [], exclude: [] };
+    const meetingAudience = { roles: ["classLeader", "leagueSecretary", "partyGroupLeader", "committee", "counselor"], members: [], exclude: [] };
     for (const mtg of d.meetings || []) {
       if (mtg.status === "cancelled") continue;
       if (!eventVisibleTo({ audience: meetingAudience }, d.me)) continue;
@@ -2316,7 +2333,7 @@ export default async function activate(ctx) {
         start: m.start || (m.date ? `${m.date}T21:00:00+08:00` : ""),
         end: m.end || (m.date ? `${m.date}T22:00:00+08:00` : ""),
         allDay: false, location: m.location, category: "班委会",
-        audience: { roles: ["classLeader", "partyGroupLeader", "committee", "counselor"] },
+        audience: { roles: ["classLeader", "leagueSecretary", "partyGroupLeader", "committee", "counselor"] },
         description: [m.decisions, m.minutes].filter(Boolean).join("\n"), raw: m,
       });
     }
@@ -3048,11 +3065,13 @@ export default async function activate(ctx) {
           ),
     );
 
+    const leaderRoleKeys = ["classLeader", "leagueSecretary", "partyGroupLeader"];
     const roleCards = h("section", { class: "ca-side-card" },
       h("h3", { text: "角色说明" }),
+      h("div", { class: "ca-sub", text: "三驾马车（班长 / 团支书 / 党课小组长）权限一致" }),
       roleKeys.map((k) => h("div", { class: "ca-role-card" },
         h("div", { class: "ca-role-card-head" },
-          roleBadge(k),
+          h("span", { class: "ca-role-row" }, roleBadge(k), leaderRoleKeys.includes(k) ? h("span", { class: "ca-tag ca-pin", text: "三驾马车" }) : null),
           h("span", { class: "ca-sub", text: `${counts[k] || 0} 人` }),
         ),
         (roleDefs[k].capabilities || []).length
