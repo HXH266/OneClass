@@ -1,7 +1,7 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "OneClass",
-  version: "0.3.34",
+  version: "0.3.35",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
@@ -270,6 +270,8 @@ const CSS = `
 [data-plg="onethu.class-affairs"] .ca-role-tag.role-leagueSecretary { border-color: #2563eb; color: #1d4ed8; background: rgba(37,99,235,.1); }
 [data-plg="onethu.class-affairs"] .ca-role-tag.role-partyGroupLeader { border-color: #1f6feb; color: #1d4ed8; background: rgba(31,111,235,.1); }
 [data-plg="onethu.class-affairs"] .ca-role-tag.role-committee { border-color: #0d9488; color: #0f766e; background: rgba(13,148,136,.1); }
+[data-plg="onethu.class-affairs"] .ca-role-tag.cloud-admin { border-color: #0d9488; color: #0f766e; background: rgba(13,148,136,.1); }
+[data-plg="onethu.class-affairs"] .ca-role-tag.cloud-owner { border-color: #b45309; color: #92400e; background: rgba(217,119,6,.12); }
 [data-plg="onethu.class-affairs"] .ca-role-tag.role-member { border-color: var(--border, #d0d7de); color: var(--text-2, #57606a); background: var(--surface-2, #f6f8fa); }
 [data-plg="onethu.class-affairs"] .ca-idline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; font-size: 12px; }
 [data-plg="onethu.class-affairs"] .ca-idline code { font-family: var(--font-mono, monospace); word-break: break-all; }
@@ -314,7 +316,7 @@ const CSS = `
 [data-plg="onethu.class-affairs"] .ca-m-col-roles { flex: 1; min-width: 110px; display: flex; gap: 4px; flex-wrap: wrap; }
 [data-plg="onethu.class-affairs"] .ca-m-col-acc { flex: 1.3; min-width: 150px; display: flex; align-items: center; gap: 5px; overflow: hidden; }
 [data-plg="onethu.class-affairs"] .ca-acc-text { font-family: var(--font-mono, monospace); font-size: 11.5px; color: var(--text-2, #57606a); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
-[data-plg="onethu.class-affairs"] .ca-m-col-ops { width: 64px; flex: none; display: flex; justify-content: flex-end; }
+[data-plg="onethu.class-affairs"] .ca-m-col-ops { width: auto; min-width: 64px; flex: none; display: flex; justify-content: flex-end; gap: 4px; flex-wrap: wrap; }
 @media (max-width: 860px) {
   [data-plg="onethu.class-affairs"] .ca-roles-layout { flex-direction: column; }
   [data-plg="onethu.class-affairs"] .ca-roles-side { width: 100%; position: static; max-height: none; overflow: visible; }
@@ -646,7 +648,7 @@ export default async function activate(ctx) {
     if (!cached || cached.repoId !== binding.repoId || normalizeRoot(cached.rootPath) !== binding.rootPath) return;
     const data = cached.data;
     if (!data || typeof data !== "object") return;
-    for (const k of ["announcements", "events", "tasks", "resources", "memories", "activities", "albums", "meetings", "surveys", "members", "terms"]) {
+    for (const k of ["announcements", "events", "tasks", "resources", "memories", "activities", "albums", "meetings", "surveys", "members", "terms", "groupMembers"]) {
       if (!Array.isArray(data[k])) data[k] = [];
     }
     state.data = data;
@@ -674,6 +676,7 @@ export default async function activate(ctx) {
       memberCount: data.members.length,
       members: data.members,
       roles: data.roles,
+      groupMembers: data.groupMembers,
       activityTemplates: data.activityTemplates,
       syncedAt: data.syncedAt,
       root: data.root,
@@ -741,6 +744,11 @@ export default async function activate(ctx) {
         account = await api.cloud.account();
         state.account = account;
       } catch { account = null; }
+      let groupMembers = [];
+      const groupIdForMembers = current.groupId || binding?.groupId;
+      if (groupIdForMembers && typeof api.cloud?.groupMembers === "function") {
+        try { groupMembers = await api.cloud.groupMembers(groupIdForMembers); } catch { groupMembers = []; }
+      }
       const readJsonFile = async (rel, entry) => {
         try {
           const raw = await readCloudText(`${rel}/${entry.name}`);
@@ -983,6 +991,7 @@ export default async function activate(ctx) {
         terms: clean(termsRaw).sort((a, b) => String(a.firstWeekMonday).localeCompare(String(b.firstWeekMonday))),
         members,
         roles: roleDefs,
+        groupMembers,
         activityTemplates,
         me,
         accountName: String(account?.name ?? ""),
@@ -3727,6 +3736,30 @@ export default async function activate(ctx) {
     const me = d.me || {};
     const selfMember = me.registered ? d.members.find((m) => m.id === me.memberId) : null;
     const canManage = can("role.manage") || can("member.manage");
+    const groupMembers = Array.isArray(d.groupMembers) ? d.groupMembers : [];
+    const gmByEmail = new Map(groupMembers.map((g) => [String(g.email || "").toLowerCase(), g]));
+    const myGm = state.account?.email ? gmByEmail.get(String(state.account.email).toLowerCase()) : null;
+    const isCloudAdminRole = (g) => !!g && (g.role === "Owner" || g.role === "Admin" || g.isAdmin === true);
+    const canManageCloudAdmin = !!binding?.groupId && isCloudAdminRole(myGm);
+    const canSetCloudAdmin = canManageCloudAdmin && typeof api.cloud?.setGroupAdmin === "function";
+    const cloudBadge = (g) => {
+      if (!g) return null;
+      if (g.role === "Owner") return h("span", { class: "ca-role-tag cloud-owner", text: "云盘 Owner" });
+      if (g.role === "Admin" || g.isAdmin === true) return h("span", { class: "ca-role-tag cloud-admin", text: "云盘管理员" });
+      return null;
+    };
+    const toggleCloudAdmin = async (m, nextAdmin) => {
+      if (!canManageCloudAdmin) throw new Error("只有云盘群组 Owner/管理员可以设置云盘管理员");
+      if (!m.accountId) throw new Error("该成员尚未填写云盘账号标识");
+      const gm = gmByEmail.get(String(m.accountId).toLowerCase());
+      if (!gm) throw new Error("该成员还不在云盘群组中，请先添加群组成员");
+      if (gm.role === "Owner") throw new Error("群组 Owner 不能通过此操作修改");
+      if (typeof api.cloud?.setGroupAdmin !== "function") throw new Error("当前 OneTHU 版本缺少设置群组管理员接口，请更新宿主");
+      if (!(await confirmAsk(`将「${m.displayName || m.id}」${nextAdmin ? "设为" : "取消"}云盘群组管理员？`, { title: "云盘群组管理员", confirmText: nextAdmin ? "设为管理员" : "取消管理员", danger: !nextAdmin }))) return;
+      await api.cloud.setGroupAdmin(binding.groupId, m.accountId, nextAdmin);
+      state.notice = `已${nextAdmin ? "设为" : "取消"}云盘管理员：${m.displayName || m.id}`;
+      await reload();
+    };
     const avatarOf = (name, size = 38) => {
       const text = String(name || "?").trim().slice(0, 1) || "?";
       let hsh = 0; for (let i = 0; i < String(name || "").length; i++) hsh = (hsh * 31 + String(name).charCodeAt(i)) >>> 0;
@@ -3765,6 +3798,7 @@ export default async function activate(ctx) {
           me.registered && (me.roles || []).length
             ? me.roles.map(roleBadge)
             : h("span", { class: "ca-role-tag role-member", text: "未登记成员" }),
+          cloudBadge(myGm),
           myCaps.length ? h("span", { class: "ca-tag", text: `${myCaps.length} 项管理能力` }) : h("span", { class: "ca-tag", text: "只读" }),
         ),
         h("details", { class: "ca-details" },
@@ -3797,11 +3831,19 @@ export default async function activate(ctx) {
       btn("设置群组 ID", () => void run(setGroupId), { small: true }),
       can("member.manage") ? btn("添加群组成员", () => void run(addMembers), { small: true, primary: true }) : null,
     );
+    const cloudAdmins = groupMembers.filter((g) => isCloudAdminRole(g));
+    const groupAdminInfo = groupMembers.length ? h("div", { class: "ca-sub", title: "来自清华云盘群组成员列表（isAdmin/role）" },
+      textCloudAdmins(),
+    ) : null;
+    function textCloudAdmins() {
+      const labels = cloudAdmins.map((g) => `${g.name || g.email}${g.role === "Owner" ? "（Owner）" : ""}`);
+      return `云盘管理员：${labels.join("、") || "—"}${groupMembers.length && !canManageCloudAdmin ? "（当前账号无群组管理权限）" : ""}`;
+    }
     const groupCard = h("section", { class: `ca-side-card${compactLayout ? " ca-group-wide" : ""}` },
       h("h3", { text: "群组与邀请" }),
       compactLayout
         ? h("div", { class: "ca-group-cols" },
-            h("div", { class: "ca-group-left" }, groupIdRow, groupButtons),
+            h("div", { class: "ca-group-left" }, groupIdRow, groupButtons, groupAdminInfo),
             h("div", { class: "ca-group-right" },
               h("h4", { text: "加入班级说明" }),
               joinSteps,
@@ -3810,6 +3852,7 @@ export default async function activate(ctx) {
         : h("div", {},
             groupIdRow,
             groupButtons,
+            groupAdminInfo,
             h("details", { class: "ca-details" },
               h("summary", { text: "加入班级说明" }),
               joinSteps,
@@ -3879,23 +3922,32 @@ export default async function activate(ctx) {
         h("span", { class: "ca-m-col-acc", text: "云盘账号标识" }),
         h("span", { class: "ca-m-col-ops", text: "操作" }),
       ),
-      ...(filtered.length ? filtered.map((m) => h("div", { class: "ca-member-row" },
-        h("span", { class: "ca-m-col-name" },
-          avatarOf(m.displayName || m.id, 34),
-          h("span", { class: "ca-member-namewrap" },
-            h("span", { class: "ca-member-name", text: m.displayName || m.id }),
-            h("span", { class: "ca-member-sub", text: `ID：${m.id}` }),
+      ...(filtered.length ? filtered.map((m) => {
+        const gm = m.accountId ? gmByEmail.get(String(m.accountId).toLowerCase()) : null;
+        const gmIsAdmin = !!gm && (gm.role === "Admin" || gm.isAdmin === true);
+        return h("div", { class: "ca-member-row" },
+          h("span", { class: "ca-m-col-name" },
+            avatarOf(m.displayName || m.id, 34),
+            h("span", { class: "ca-member-namewrap" },
+              h("span", { class: "ca-member-name", text: m.displayName || m.id }),
+              h("span", { class: "ca-member-sub", text: `ID：${m.id}` }),
+            ),
           ),
-        ),
-        h("span", { class: "ca-m-col-roles" }, (m.roles || []).length ? (m.roles || []).map(roleBadge) : h("span", { class: "ca-role-tag role-member", text: "同学" })),
-        h("span", { class: "ca-m-col-acc" },
-          h("code", { class: "ca-acc-text", title: m.accountId || "", text: m.accountId || "（未填写）" }),
-          m.accountId ? btn("复制", () => void copyText(m.accountId), { small: true }) : null,
-        ),
-        h("span", { class: "ca-m-col-ops" },
-          canManage ? btn("编辑", () => void run(() => editMember(m)), { small: true }) : null,
-        ),
-      )) : [h("div", { class: "ca-empty", text: d.members.length ? "没有符合筛选条件的成员" : "还没有登记成员，点击「登记成员」或「添加群组成员」开始" })]),
+          h("span", { class: "ca-m-col-roles" },
+            (m.roles || []).length ? (m.roles || []).map(roleBadge) : h("span", { class: "ca-role-tag role-member", text: "同学" }),
+            cloudBadge(gm),
+            groupMembers.length && m.accountId && !gm ? h("span", { class: "ca-role-tag", text: "未入群" }) : null,
+          ),
+          h("span", { class: "ca-m-col-acc" },
+            h("code", { class: "ca-acc-text", title: m.accountId || "", text: m.accountId || "（未填写）" }),
+            m.accountId ? btn("复制", () => void copyText(m.accountId), { small: true }) : null,
+          ),
+          h("span", { class: "ca-m-col-ops" },
+            canManage ? btn("编辑", () => void run(() => editMember(m)), { small: true }) : null,
+            (canSetCloudAdmin && gm && gm.role !== "Owner") ? btn(gmIsAdmin ? "取消云盘管理员" : "设为云盘管理员", () => void run(() => toggleCloudAdmin(m, !gmIsAdmin)), { small: true, danger: gmIsAdmin }) : null,
+          ),
+        );
+      }) : [h("div", { class: "ca-empty", text: d.members.length ? "没有符合筛选条件的成员" : "还没有登记成员，点击「登记成员」或「添加群组成员」开始" })]),
     );
 
     const mainCol = h("div", { class: "ca-roles-main" }, toolbar, table);
