@@ -1,7 +1,7 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "班务",
-  version: "0.3.13",
+  version: "0.3.14",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
@@ -19,15 +19,7 @@ const DEFAULT_ROLES = {
     capabilities: ["announcement.publish", "calendar.manage", "task.manage", "resource.manage", "memory.publish", "activity.manage", "meeting.manage", "survey.manage", "member.manage", "role.manage", "class.manage"],
   },
   classLeader: {
-    label: "班长",
-    capabilities: [...LEADER_CAPABILITIES],
-  },
-  leagueSecretary: {
-    label: "团支书",
-    capabilities: [...LEADER_CAPABILITIES],
-  },
-  partyGroupLeader: {
-    label: "党课小组长",
+    label: "班长/团支书/党课小组长",
     capabilities: [...LEADER_CAPABILITIES],
   },
   committee: {
@@ -48,11 +40,12 @@ const DEFAULT_ACTIVITY_TEMPLATES = [
   { id: "class-practice", label: "班团实践 / 学期中实践", category: "实践", defaultStart: "09:00", defaultEnd: "17:00", audienceRoles: "", description: "班团实践活动：校内外参观、社会调研、走访访谈、学期中实践等。" },
   { id: "volunteer", label: "志愿服务", category: "志愿", defaultStart: "09:00", defaultEnd: "11:00", audienceRoles: "", description: "“清”年爱劳动、校园志愿服务、社区服务等。" },
   { id: "class-meeting", label: "班会", category: "班会", defaultStart: "19:00", defaultEnd: "20:30", audienceRoles: "", description: "班级事务通知、总结与讨论。" },
-  { id: "committee-meeting", label: "班委会", category: "班委会", defaultStart: "21:00", defaultEnd: "22:00", audienceRoles: "classLeader, leagueSecretary, partyGroupLeader, committee, counselor", description: "班委例会、工作分工与议事。" },
+  { id: "committee-meeting", label: "班委会", category: "班委会", defaultStart: "21:00", defaultEnd: "22:00", audienceRoles: "classLeader, committee, counselor", description: "班委例会、工作分工与议事。" },
   { id: "class-activity", label: "班级团建 / 文体活动", category: "班级活动", defaultStart: "14:00", defaultEnd: "17:00", audienceRoles: "", description: "班级团建、出游、聚餐、文体比赛等。" },
   { id: "other", label: "其他活动", category: "其他", description: "" },
 ];
 
+const LEADER_ROLE_ALIASES = new Set(["leagueSecretary", "partyGroupLeader"]);
 const CAP_LABELS = {
   "announcement.publish": "发布公告",
   "calendar.manage": "管理日程",
@@ -493,13 +486,14 @@ export default async function activate(ctx) {
   const normalizeMember = (obj, fallbackId) => {
     if (!obj || typeof obj !== "object") return null;
     const roleList = Array.isArray(obj.roles) ? obj.roles : obj.role ? [obj.role] : [];
-    const roles = roleList.map((r) => (typeof r === "string" ? r : String(r?.role || r?.id || ""))).map((r) => r.trim()).filter(Boolean);
+    const roles = roleList.map((r) => (typeof r === "string" ? r : String(r?.role || r?.id || ""))).map((r) => r.trim()).filter(Boolean).map((r) => (LEADER_ROLE_ALIASES.has(r) ? "classLeader" : r));
+    const dedupRoles = [...new Set(roles)];
     return {
       id: String(obj.id || fallbackId || ""),
       displayName: String(obj.displayName || obj.name || ""),
       accountId: String(obj.accountId || ""),
       accountIds: Array.isArray(obj.accountIds) ? obj.accountIds.map(String) : [],
-      roles,
+      roles: dedupRoles,
     };
   };
   const resolveMe = (account, members, roleDefs) => {
@@ -624,7 +618,7 @@ export default async function activate(ctx) {
         roleDefs = parseRoleDefs(JSON.parse(rolesRaw));
       } catch { roleDefs = {}; }
       roleDefs = { ...DEFAULT_ROLES, ...roleDefs };
-      // 三驾马车（班长/团支书/党课小组长）权限完全一致（合并旧 roles.json 与默认能力集）
+      // 三驾马车合并为单一角色 classLeader（班长/团支书/党课小组长），兼容旧的拆分角色
       {
         const leaderCaps = [...new Set([
           ...LEADER_CAPABILITIES,
@@ -632,9 +626,9 @@ export default async function activate(ctx) {
           ...(roleDefs.leagueSecretary?.capabilities || []),
           ...(roleDefs.partyGroupLeader?.capabilities || []),
         ])];
-        for (const key of ["classLeader", "leagueSecretary", "partyGroupLeader"]) {
-          roleDefs[key] = { ...DEFAULT_ROLES[key], ...(roleDefs[key] || {}), label: DEFAULT_ROLES[key].label, capabilities: [...leaderCaps] };
-        }
+        delete roleDefs.leagueSecretary;
+        delete roleDefs.partyGroupLeader;
+        roleDefs.classLeader = { ...DEFAULT_ROLES.classLeader, ...(roleDefs.classLeader || {}), label: DEFAULT_ROLES.classLeader.label, capabilities: [...leaderCaps] };
       }
       let activityTemplates = DEFAULT_ACTIVITY_TEMPLATES;
       try {
@@ -1058,7 +1052,7 @@ export default async function activate(ctx) {
       });
     }
     // 班委会自动识别为日程（仅班委/班长/辅导员可见）
-    const meetingAudience = { roles: ["classLeader", "leagueSecretary", "partyGroupLeader", "committee", "counselor"], members: [], exclude: [] };
+    const meetingAudience = { roles: ["classLeader", "committee", "counselor"], members: [], exclude: [] };
     for (const mtg of d.meetings || []) {
       if (mtg.status === "cancelled") continue;
       if (!eventVisibleTo({ audience: meetingAudience }, d.me)) continue;
@@ -2333,7 +2327,7 @@ export default async function activate(ctx) {
         start: m.start || (m.date ? `${m.date}T21:00:00+08:00` : ""),
         end: m.end || (m.date ? `${m.date}T22:00:00+08:00` : ""),
         allDay: false, location: m.location, category: "班委会",
-        audience: { roles: ["classLeader", "leagueSecretary", "partyGroupLeader", "committee", "counselor"] },
+        audience: { roles: ["classLeader", "committee", "counselor"] },
         description: [m.decisions, m.minutes].filter(Boolean).join("\n"), raw: m,
       });
     }
@@ -3065,13 +3059,12 @@ export default async function activate(ctx) {
           ),
     );
 
-    const leaderRoleKeys = ["classLeader", "leagueSecretary", "partyGroupLeader"];
     const roleCards = h("section", { class: "ca-side-card" },
       h("h3", { text: "角色说明" }),
-      h("div", { class: "ca-sub", text: "三驾马车（班长 / 团支书 / 党课小组长）权限一致" }),
+      h("div", { class: "ca-sub", text: "三驾马车（班长 / 团支书 / 党课小组长）合并为同一角色，权限一致" }),
       roleKeys.map((k) => h("div", { class: "ca-role-card" },
         h("div", { class: "ca-role-card-head" },
-          h("span", { class: "ca-role-row" }, roleBadge(k), leaderRoleKeys.includes(k) ? h("span", { class: "ca-tag ca-pin", text: "三驾马车" }) : null),
+          h("span", { class: "ca-role-row" }, roleBadge(k)),
           h("span", { class: "ca-sub", text: `${counts[k] || 0} 人` }),
         ),
         (roleDefs[k].capabilities || []).length
