@@ -1,7 +1,7 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "班务",
-  version: "0.3.22",
+  version: "0.3.23",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
@@ -323,6 +323,13 @@ const CSS = `
 }
 [data-plg="onethu.class-affairs"] :is(.ca-card, .ca-classcard, .ca-identity-card, .ca-side-card, .ca-member-table, .ca-setup, .ca-tl, .ca-cal-scroll, .ca-exp-side, .ca-exp-list, .ca-exp-preview, .ca-stat, .ca-repo, .ca-file-row) { border-color: var(--ca-card-border, var(--border-soft, #e5e7eb)); box-shadow: var(--ca-card-shadow, none); }
 [data-plg="onethu.class-affairs"] .ca-card:hover { box-shadow: 0 2px 10px rgba(33, 33, 32, .08); }
+[data-plg="onethu.class-affairs"] .ca-info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px 16px; margin-top: 10px; }
+[data-plg="onethu.class-affairs"] .ca-info-item { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 8px 10px; border-radius: 9px; background: var(--hover, rgba(127,127,127,.05)); }
+[data-plg="onethu.class-affairs"] .ca-info-k { font-size: 11.5px; color: var(--text-3, #6e7781); }
+[data-plg="onethu.class-affairs"] .ca-info-v { font-size: 13.5px; font-weight: 600; color: var(--text-1, #212120); word-break: break-word; }
+[data-plg="onethu.class-affairs"] details.ca-activity-more { border: 1px solid var(--ca-card-border, var(--border-soft, #e5e7eb)); border-radius: 12px; background: var(--ca-card-bg, #fff); padding: 10px 14px; box-shadow: var(--ca-card-shadow, none); }
+[data-plg="onethu.class-affairs"] details.ca-activity-more > summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--text-1, #212120); font-size: 14px; font-weight: 650; }
+[data-plg="onethu.class-affairs"] .ca-activity-more-body { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
 `;
 
 export default async function activate(ctx) {
@@ -2788,13 +2795,51 @@ export default async function activate(ctx) {
           a.status !== "cancelled" ? btn("取消活动", () => void run(() => setActivityStatus(a, "cancelled")), { small: true, danger: true }) : null,
         ) : null,
       ),
-      section("基本信息与详情", [
-        { label: "流程 / 筹备方案", value: a.plan, placeholder: "待补充：活动流程、分工或筹备方案", action: can("activity.manage") ? btn("补充/编辑", () => void run(() => editActivityPlan(a)), { small: true }) : null },
-        { label: "参与对象与报名", value: [a.participants, a.signupUrl].filter(Boolean).join("\n"), placeholder: "待补充：参与对象与报名/问卷链接", action: can("activity.manage") ? btn("补充/编辑", () => void run(() => editActivityParticipants(a)), { small: true }) : null },
-        { label: "预算 / 物资", value: a.budget, placeholder: "待补充：预算、物资与支出", action: can("activity.manage") ? btn("补充/编辑", () => void run(() => editActivityBudget(a)), { small: true }) : null },
-        { label: "活动总结", value: a.summary, placeholder: "待补充：活动结束后再写总结", action: can("activity.manage") ? btn("补充/编辑", () => void run(() => editActivitySummary(a)), { small: true }) : null },
-        { label: "关联记忆 / 资料", value: [mems.length ? `记忆：${mems.map((m) => m.title).join("、")}` : "", res.length ? `资料：${res.map((r) => r.title).join("、")}` : ""].filter(Boolean).join("\n"), placeholder: "尚未关联共同记忆或资料", action: can("activity.manage") ? btn("补充/编辑", () => void run(() => editActivityLinks(a)), { small: true }) : null },
-      ], (x) => detailCard(x.label, x.value, x.placeholder, x.action)),
+      (() => {
+        const roleLabels = (a.audience?.roles || []).map((r) => state.data.roles?.[r]?.label || r);
+        const timeText = a.start ? (a.allDay ? fmtDate(a.start) : `${fmtDateTime(a.start)} – ${fmtDateTime(a.end)}`) : (a.date ? fmtDate(a.date) : "—");
+        const basicItems = [
+          ["活动类型", a.typeLabel || a.category || "—"],
+          ["活动时间", timeText],
+          ["地点", a.location || "—"],
+          ["负责人", a.organizer || "—"],
+          ["当前阶段", statusLabel],
+          ["日程受众", roleLabels.length ? roleLabels.join("、") : "全班"],
+          ["相册目录", albumFolderOf(a)],
+          ["日程识别", "自动同步到 OneTHU 日程"],
+        ];
+        return h("article", { class: "ca-card ca-basic-info" },
+          h("div", { class: "ca-card-head" },
+            h("h3", { class: "ca-card-title", text: "基本信息" }),
+            h("div", { class: "ca-card-actions" },
+              can("activity.manage") ? btn("编辑基本信息", () => void run(() => editActivityBasic(a)), { small: true }) : null,
+            ),
+          ),
+          h("div", { class: "ca-info-grid" }, basicItems.map(([k, v]) => h("div", { class: "ca-info-item" },
+            h("span", { class: "ca-info-k", text: k }),
+            h("span", { class: "ca-info-v", text: String(v || "—") }),
+          ))),
+        );
+      })(),
+      (() => {
+        const detailItems = [
+          { key: "plan", label: "流程 / 筹备方案", value: a.plan, placeholder: "待补充：活动流程、分工或筹备方案", action: can("activity.manage") ? btn("补充/编辑", () => void run(() => editActivityPlan(a)), { small: true }) : null },
+          { key: "participants", label: "参与对象与报名", value: [a.participants, a.signupUrl].filter(Boolean).join("\n"), placeholder: "待补充：参与对象与报名/问卷链接", action: can("activity.manage") ? btn("补充/编辑", () => void run(() => editActivityParticipants(a)), { small: true }) : null },
+          { key: "budget", label: "预算 / 物资", value: a.budget, placeholder: "待补充：预算、物资与支出", action: can("activity.manage") ? btn("补充/编辑", () => void run(() => editActivityBudget(a)), { small: true }) : null },
+          { key: "summary", label: "活动总结", value: a.summary, placeholder: "待补充：活动结束后再写总结", action: can("activity.manage") ? btn("补充/编辑", () => void run(() => editActivitySummary(a)), { small: true }) : null },
+          { key: "links", label: "关联记忆 / 资料", value: [mems.length ? `记忆：${mems.map((m) => m.title).join("、")}` : "", res.length ? `资料：${res.map((r) => r.title).join("、")}` : ""].filter(Boolean).join("\n"), placeholder: "尚未关联共同记忆或资料", action: can("activity.manage") ? btn("补充/编辑", () => void run(() => editActivityLinks(a)), { small: true }) : null },
+        ];
+        const filledCount = detailItems.filter((x) => String(x.value || "").trim()).length;
+        return h("details", { class: "ca-details ca-activity-more" },
+          h("summary", {},
+            h("span", { text: "更多详情（流程 / 报名 / 预算 / 总结 / 关联）" }),
+            h("span", { class: "ca-tag", text: `已填 ${filledCount}/${detailItems.length}` }),
+          ),
+          h("div", { class: "ca-activity-more-body" },
+            detailItems.map((x) => detailCard(x.label, x.value, x.placeholder, x.action)),
+          ),
+        );
+      })(),
       section("日程（自动识别）", (a.start || a.date) ? [a] : [], () => h("article", { class: "ca-card" },
         h("div", { class: "ca-card-head" },
           h("h3", { class: "ca-card-title", text: `【活动】${a.title}` }),
