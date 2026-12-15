@@ -1,7 +1,7 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "班务",
-  version: "0.3.31",
+  version: "0.3.32",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
@@ -3817,6 +3817,19 @@ export default async function activate(ctx) {
           ),
     );
 
+    const unbindLibrary = async () => {
+      if (!(await confirmAsk("解除当前班级资料库绑定？本机将回到资料库选择页，不会删除云盘数据。", { danger: true, title: "解除绑定", confirmText: "解除绑定" }))) return;
+      resetBinding();
+    };
+    const bindingCard = h("section", { class: "ca-side-card" },
+      h("h3", { text: "资料库绑定" }),
+      h("div", { class: "ca-sub", text: `资料库：${binding?.repoName || binding?.repoId || "未绑定"}` }),
+      h("div", { class: "ca-sub", text: `路径：${binding?.rootPath || "/"}${binding?.groupId ? ` · 群组 ID：${binding.groupId}` : ""}` }),
+      h("div", { class: "ca-row", style: "margin-top:8px" },
+        btn("切换资料库", () => void run(async () => { resetBinding(); }), { small: true }),
+        btn("解除绑定", () => void run(unbindLibrary), { small: true, danger: true }),
+      ),
+    );
     const roleCards = h("section", { class: "ca-side-card" },
       h("h3", { text: "角色说明" }),
       h("div", { class: "ca-sub", text: "三驾马车（班长 / 团支书 / 党课小组长）合并为同一角色，权限一致" }),
@@ -3893,11 +3906,11 @@ export default async function activate(ctx) {
       compactLayout
         ? h("div", { class: "ca-roles-stack" },
             mainCol,
-            h("div", { class: "ca-roles-bottom" }, groupCard, roleCards),
+            h("div", { class: "ca-roles-bottom" }, groupCard, bindingCard, roleCards),
           )
         : h("div", { class: "ca-roles-layout" },
             mainCol,
-            h("aside", { class: "ca-roles-side" }, groupCard, roleCards),
+            h("aside", { class: "ca-roles-side" }, groupCard, bindingCard, roleCards),
           ),
     );
   };
