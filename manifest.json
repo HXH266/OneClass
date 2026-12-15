@@ -16,5 +16,14 @@
   ],
   "logo": "icon.svg",
   "thumbnail": "icon.svg",
-  "repo": "https://github.com/HXH266/OneClass"
+  "repo": "https://github.com/HXH266/OneClass",
+  "screenshots": [
+    "gallery/01-overview.png",
+    "gallery/02-gallery.png",
+    "gallery/03-lightbox.png",
+    "gallery/04-activity.png",
+    "gallery/05-members-join.png",
+    "gallery/06-onboarding.png",
+    "gallery/07-mobile.png"
+  ]
 }
