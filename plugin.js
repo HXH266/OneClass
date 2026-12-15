@@ -1,7 +1,7 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "班务",
-  version: "0.3.26",
+  version: "0.3.27",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
@@ -353,6 +353,33 @@ const CSS = `
 [data-plg="onethu.class-affairs"] .ca-action-form .ca-inp { width: auto; flex: 1 1 150px; min-width: 0; }
 [data-plg="onethu.class-affairs"] .ca-textarea { width: 100%; min-height: 130px; padding: 8px 10px; border: 1px solid var(--border, #d0d7de); border-radius: 8px; background: var(--surface, #fff); color: var(--text-1, #212120); font: inherit; font-size: 13px; resize: vertical; }
 [data-plg="onethu.class-affairs"] .ca-inline-full { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+[data-plg="onethu.class-affairs"] .ca-picker-trigger { cursor: pointer; text-align: left; display: inline-flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 30px; flex: 1 1 130px; width: auto; }
+[data-plg="onethu.class-affairs"] .ca-picker-trigger.is-empty { color: var(--text-3, #6e7781); }
+[data-plg="onethu.class-affairs"] .ca-picker-backdrop { position: fixed; inset: 0; z-index: 20000; background: rgba(16,16,15,.28); display: flex; align-items: center; justify-content: center; padding: 16px; }
+[data-plg="onethu.class-affairs"] .ca-picker-panel { width: min(420px, 94vw); max-height: 86vh; overflow: auto; background: var(--surface, #fff); color: var(--text-1, #212120); border: 1px solid var(--border-soft, #e5e7eb); border-radius: 14px; box-shadow: 0 12px 40px rgba(0,0,0,.22); padding: 14px; }
+[data-plg="onethu.class-affairs"] .ca-picker-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 14px; }
+[data-plg="onethu.class-affairs"] .ca-picker-panel .ca-sub { font-size: 12px; color: var(--text-3, #6e7781); margin: 6px 0 4px; }
+[data-plg="onethu.class-affairs"] .ca-picker-terms { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+[data-plg="onethu.class-affairs"] .ca-picker-weeks { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 5px; }
+[data-plg="onethu.class-affairs"] .ca-picker-week { position: relative; border: 1px solid var(--border, #d0d7de); background: var(--surface, #fff); color: var(--text-2, #50504b); border-radius: 8px; padding: 6px 4px; font-size: 12px; cursor: pointer; }
+[data-plg="onethu.class-affairs"] .ca-picker-week.is-now { border-color: var(--primary, #1f6feb); color: var(--primary, #1f6feb); font-weight: 600; }
+[data-plg="onethu.class-affairs"] .ca-picker-week.is-active { background: var(--primary, #1f6feb); border-color: var(--primary, #1f6feb); color: #fff; }
+[data-plg="onethu.class-affairs"] .ca-picker-badge { display: inline-block; font-size: 9px; line-height: 1.3; padding: 0 3px; margin-left: 3px; border-radius: 4px; background: rgba(217,119,6,.18); color: #b45309; }
+[data-plg="onethu.class-affairs"] .ca-picker-week.is-active .ca-picker-badge { background: rgba(255,255,255,.22); color: #fff; }
+[data-plg="onethu.class-affairs"] .ca-picker-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; margin-top: 10px; }
+[data-plg="onethu.class-affairs"] .ca-picker-day { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 2px; border: 1px solid var(--border, #d0d7de); border-radius: 9px; background: var(--surface, #fff); color: var(--text-1, #212120); cursor: pointer; font-size: 11.5px; }
+[data-plg="onethu.class-affairs"] .ca-picker-day.is-now { border-color: var(--primary, #1f6feb); }
+[data-plg="onethu.class-affairs"] .ca-picker-day.is-active { background: var(--primary, #1f6feb); border-color: var(--primary, #1f6feb); color: #fff; }
+[data-plg="onethu.class-affairs"] .ca-picker-day.is-holiday .ca-picker-date { color: #b45309; }
+[data-plg="onethu.class-affairs"] .ca-picker-day.is-active.is-holiday .ca-picker-date { color: #fff; }
+[data-plg="onethu.class-affairs"] .ca-picker-wd { font-size: 10.5px; opacity: .78; }
+[data-plg="onethu.class-affairs"] .ca-picker-date { font-weight: 600; }
+[data-plg="onethu.class-affairs"] .ca-picker-hours { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+[data-plg="onethu.class-affairs"] .ca-picker-mins { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+[data-plg="onethu.class-affairs"] .ca-picker-time-btn { border: 1px solid var(--border, #d0d7de); background: var(--surface, #fff); color: var(--text-1, #212120); border-radius: 8px; padding: 6px 0; font-size: 12.5px; cursor: pointer; }
+[data-plg="onethu.class-affairs"] .ca-picker-time-btn:hover { background: var(--hover, rgba(127,127,127,.08)); }
+[data-plg="onethu.class-affairs"] .ca-picker-time-btn.is-active { background: var(--primary, #1f6feb); border-color: var(--primary, #1f6feb); color: #fff; }
+[data-plg="onethu.class-affairs"] .ca-picker-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border-soft, #eef1f5); }
 `;
 
 export default async function activate(ctx) {
@@ -422,6 +449,7 @@ export default async function activate(ctx) {
     meetingAgendaDraft: "",
     meetingAgendaEdit: null,
     meetingActionEdit: null,
+    picker: null,
   };
 
   const safeGet = (key, fallback = null) => {
@@ -1142,9 +1170,155 @@ export default async function activate(ctx) {
     } catch { /* ignore */ }
     return true;
   };
+  const ymdFromLocalDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const parseLocalYmd = (ymd) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || ""));
+    return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+  };
+  const addLocalDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  const WEEKDAY_SHORT = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+  const buildWeekCalendars = () => {
+    const today = todayYmd();
+    let terms = (state.data?.terms || []).slice();
+    if (!terms.length) {
+      const td = parseLocalYmd(today) || new Date();
+      const monday = addLocalDays(td, -((td.getDay() + 6) % 7));
+      terms = [{ termId: "default", name: "本学期", firstWeekMonday: ymdFromLocalDate(monday), totalWeeks: 16, holidays: [], makeupDays: [], examWeeks: [16] }];
+    }
+    const classTermId = state.data?.classInfo?.currentTermId;
+    const ordered = terms.slice().sort((a, b) => {
+      const ac = a.termId === classTermId ? 0 : 1;
+      const bc = b.termId === classTermId ? 0 : 1;
+      return ac - bc || String(a.firstWeekMonday).localeCompare(String(b.firstWeekMonday));
+    });
+    return ordered.map((term) => {
+      const total = Math.max(1, Number(term.totalWeeks) || 16);
+      const startD = parseLocalYmd(term.firstWeekMonday);
+      const weeks = [];
+      if (startD) {
+        for (let w = 1; w <= total; w++) {
+          const days = [];
+          for (let di = 0; di < 7; di++) {
+            const d = addLocalDays(startD, (w - 1) * 7 + di);
+            const ymd = ymdFromLocalDate(d);
+            days.push({
+              ymd, label: `${d.getMonth() + 1}/${d.getDate()}`, weekday: WEEKDAY_SHORT[d.getDay()],
+              today: ymd === today, holiday: (term.holidays || []).includes(ymd),
+            });
+          }
+          weeks.push({ week: w, current: days.some((d) => d.today), exam: (term.examWeeks || []).includes(w), days });
+        }
+      }
+      return { termId: term.termId, name: term.name || term.termId, weeks };
+    }).filter((c) => c.weeks.length);
+  };
+  const pickerDateText = (v) => {
+    if (!v) return "";
+    const d = parseLocalYmd(v);
+    return d ? `${v} ${WEEKDAY_SHORT[d.getDay()]}` : String(v);
+  };
+  const openDatePicker = (value, onPick) => {
+    const calendars = buildWeekCalendars();
+    const val = value || todayYmd();
+    let termIdx = calendars.findIndex((c) => c.weeks.some((w) => w.days.some((d) => d.ymd === val)));
+    if (termIdx < 0) termIdx = calendars.findIndex((c) => c.weeks.some((w) => w.current));
+    if (termIdx < 0) termIdx = 0;
+    const cal = calendars[termIdx];
+    const week = cal?.weeks.find((w) => w.days.some((d) => d.ymd === val))?.week || cal?.weeks.find((w) => w.current)?.week || cal?.weeks[0]?.week || 1;
+    state.picker = { kind: "date", value: val, onPick, calendars, termIdx, week };
+    render();
+  };
+  const openTimePicker = (value, onPick) => {
+    const v = /^\d{2}:\d{2}$/.test(String(value || "")) ? String(value) : "21:00";
+    const [hh, mm] = v.split(":").map((x) => Number(x));
+    state.picker = { kind: "time", value: v, onPick, hour: Number.isFinite(hh) ? hh : 21, minute: Number.isFinite(mm) ? mm : 0 };
+    render();
+  };
+  const pickerTrigger = (kind, value, onPick) => {
+    const shown = kind === "date" ? pickerDateText(value) : (value || "");
+    return h("button", {
+      type: "button",
+      class: `ca-inp ca-picker-trigger${shown ? "" : " is-empty"}`,
+      onclick: () => { if (kind === "date") openDatePicker(value, onPick); else openTimePicker(value, onPick); },
+      text: `${shown || (kind === "date" ? "选择日期" : "选择时间")} ▾`,
+    });
+  };
+  const renderPickerOverlay = () => {
+    const pk = state.picker;
+    if (!pk) return null;
+    const close = () => { state.picker = null; render(); };
+    const choose = (val) => { const cb = pk.onPick; state.picker = null; if (cb) cb(val); render(); };
+    const header = h("div", { class: "ca-picker-head" },
+      h("strong", { text: pk.kind === "date" ? "选择日期" : "选择时间" }),
+      h("button", { type: "button", class: "ca-icon-btn", title: "关闭", onclick: close, text: "×" }),
+    );
+    let body;
+    if (pk.kind === "date") {
+      const cals = pk.calendars || [];
+      const cal = cals[pk.termIdx] || cals[0];
+      if (!cal) body = h("div", { class: "ca-sub", text: "当前没有学期周历，请在班级信息里设置学期" });
+      else {
+        const termTabs = cals.length > 1 ? h("div", { class: "ca-picker-terms" }, cals.map((c, i) => h("button", {
+          type: "button", class: `ca-filter-chip${i === pk.termIdx ? " is-active" : ""}`,
+          onclick: () => { state.picker.termIdx = i; const cc = cals[i]; state.picker.week = cc.weeks.find((w) => w.current)?.week || cc.weeks[0]?.week || 1; render(); },
+          text: c.name || c.termId,
+        }))) : null;
+        const weeks = h("div", { class: "ca-picker-weeks" }, cal.weeks.map((w) => h("button", {
+          type: "button",
+          class: `ca-picker-week${w.week === pk.week ? " is-active" : ""}${w.current ? " is-now" : ""}`,
+          onclick: () => { state.picker.week = w.week; render(); },
+        }, h("span", { text: `第${w.week}周` }), w.exam ? h("span", { class: "ca-picker-badge", text: "考" }) : null)));
+        const selWeek = cal.weeks.find((w) => w.week === pk.week) || cal.weeks[0];
+        const days = h("div", { class: "ca-picker-days" }, selWeek.days.map((d) => h("button", {
+          type: "button",
+          class: `ca-picker-day${pk.value === d.ymd ? " is-active" : ""}${d.today ? " is-now" : ""}${d.holiday ? " is-holiday" : ""}`,
+          onclick: () => choose(d.ymd),
+        },
+          h("span", { class: "ca-picker-wd", text: d.weekday }),
+          h("span", { class: "ca-picker-date", text: d.label }),
+          (d.today || d.holiday) ? h("span", { class: "ca-picker-badge", text: d.today ? "今" : "休" }) : null,
+        )));
+        body = h("div", {},
+          termTabs,
+          h("div", { class: "ca-sub", text: `${cal.name || ""} · 第${selWeek.week}周` }),
+          weeks,
+          days,
+          h("div", { class: "ca-picker-foot" },
+            h("button", { type: "button", class: "ca-btn ca-small", onclick: () => choose(todayYmd()), text: "今天" }),
+            h("span", { class: "ca-sub", text: pickerDateText(pk.value) }),
+          ),
+        );
+      }
+    } else {
+      const minuteSet = new Set(Array.from({ length: 12 }, (_, i) => i * 5));
+      if (pk.minute % 5) minuteSet.add(pk.minute);
+      const minutes = [...minuteSet].sort((a, b) => a - b);
+      body = h("div", {},
+        h("div", { class: "ca-sub", text: "小时" }),
+        h("div", { class: "ca-picker-hours" }, Array.from({ length: 24 }, (_, hh) => h("button", {
+          type: "button", class: `ca-picker-time-btn${pk.hour === hh ? " is-active" : ""}`,
+          onclick: () => { state.picker.hour = hh; render(); }, text: pad(hh),
+        }))),
+        h("div", { class: "ca-sub", text: "分钟" }),
+        h("div", { class: "ca-picker-mins" }, minutes.map((mm) => h("button", {
+          type: "button", class: `ca-picker-time-btn${pk.minute === mm ? " is-active" : ""}`,
+          onclick: () => choose(`${pad(pk.hour)}:${pad(mm)}`), text: pad(mm),
+        }))),
+        h("div", { class: "ca-picker-foot" },
+          h("span", { class: "ca-sub", text: `已选 ${pad(pk.hour)}:${pad(pk.minute)}` }),
+          h("button", { type: "button", class: "ca-btn ca-small ca-picker-ok", onclick: () => choose(`${pad(pk.hour)}:${pad(pk.minute)}`), text: "确定" }),
+        ),
+      );
+    }
+    return h("div", { class: "ca-picker-backdrop", onclick: (ev) => { if (ev.target === ev.currentTarget) close(); } },
+      h("div", { class: "ca-picker-panel" }, header, body),
+    );
+  };
   const askForm = async (title, fields) => {
     if (typeof api.ui?.form !== "function") throw new Error("当前 OneTHU 版本缺少表单弹窗接口");
-    const res = await api.ui.form(title, fields);
+    const weeks = buildWeekCalendars();
+    const enriched = (fields || []).map((f) => (f && f.kind === "date" ? { ...f, weeks } : f));
+    const res = await api.ui.form(title, enriched);
     if (!res) return null;
     return res;
   };
@@ -3010,10 +3184,10 @@ export default async function activate(ctx) {
             ),
             ops);
           if (key === "time") return h("div", { class: "ca-inline-edit" },
-            h("input", { class: "ca-inp", type: "date", value: d.date || "", onchange: (ev) => updateDraft({ date: ev.target.value }) }),
-            h("input", { class: "ca-inp", type: "time", value: d.start || "", onchange: (ev) => updateDraft({ start: ev.target.value }) }),
+            pickerTrigger("date", d.date || "", (v) => updateDraft({ date: v })),
+            pickerTrigger("time", d.start || "", (v) => updateDraft({ start: v })),
             h("span", { class: "ca-sub", text: "至" }),
-            h("input", { class: "ca-inp", type: "time", value: d.end || "", onchange: (ev) => updateDraft({ end: ev.target.value }) }),
+            pickerTrigger("time", d.end || "", (v) => updateDraft({ end: v })),
             h("label", { class: "ca-inline-check" }, h("input", { type: "checkbox", checked: Boolean(d.allDay), onchange: (ev) => { updateDraft({ allDay: ev.target.checked }); render(); } }), "全天"),
             ops);
           if (key === "location") return h("div", { class: "ca-inline-edit" },
@@ -3249,10 +3423,10 @@ export default async function activate(ctx) {
         h("input", { class: "ca-inp", autofocus: "autofocus", value: d.title || "", oninput: (ev) => updateDraft({ title: ev.target.value }), onkeydown: (ev) => { if (ev.key === "Enter") void run(() => saveMeetingInline(m)); if (ev.key === "Escape") { state.meetingInlineEdit = null; render(); } } }),
         ops);
       if (key === "time") return h("div", { class: "ca-inline-edit" },
-        h("input", { class: "ca-inp", type: "date", value: d.date || "", onchange: (ev) => updateDraft({ date: ev.target.value }) }),
-        h("input", { class: "ca-inp", type: "time", value: d.start || "", onchange: (ev) => updateDraft({ start: ev.target.value }) }),
+        pickerTrigger("date", d.date || "", (v) => updateDraft({ date: v })),
+        pickerTrigger("time", d.start || "", (v) => updateDraft({ start: v })),
         h("span", { class: "ca-sub", text: "至" }),
-        h("input", { class: "ca-inp", type: "time", value: d.end || "", onchange: (ev) => updateDraft({ end: ev.target.value }) }),
+        pickerTrigger("time", d.end || "", (v) => updateDraft({ end: v })),
         ops);
       if (key === "location") return h("div", { class: "ca-inline-edit" },
         h("input", { class: "ca-inp", autofocus: "autofocus", placeholder: "地点", value: d.location || "", oninput: (ev) => updateDraft({ location: ev.target.value }), onkeydown: (ev) => { if (ev.key === "Enter") void run(() => saveMeetingInline(m)); if (ev.key === "Escape") { state.meetingInlineEdit = null; render(); } } }),
@@ -3285,7 +3459,7 @@ export default async function activate(ctx) {
     const actionForm = actionEdit ? h("div", { class: "ca-action-form" },
       h("input", { class: "ca-inp", autofocus: "autofocus", placeholder: "行动项内容", value: actionEdit.text || "", oninput: (ev) => { state.meetingActionEdit.text = ev.target.value; } }),
       h("input", { class: "ca-inp", placeholder: "负责人", value: actionEdit.assignee || "", oninput: (ev) => { state.meetingActionEdit.assignee = ev.target.value; } }),
-      h("input", { class: "ca-inp", type: "date", value: actionEdit.due || "", onchange: (ev) => { state.meetingActionEdit.due = ev.target.value; } }),
+      pickerTrigger("date", actionEdit.due || "", (v) => { state.meetingActionEdit.due = v; }),
       h("div", { class: "ca-inline-ops" },
         btn("保存", () => void run(() => saveMeetingActionEdit(m)), { small: true, primary: true }),
         btn("取消", () => { state.meetingActionEdit = null; render(); }, { small: true }),
@@ -3653,7 +3827,7 @@ export default async function activate(ctx) {
     if (state.error) content.push(h("div", { class: "ca-banner ca-error", text: state.error }));
     if (state.notice) content.push(h("div", { class: "ca-banner ca-ok", text: state.notice }));
     content.push(binding ? renderMain() : renderSetup());
-    rootEl.append(h("div", { class: "ca-root" }, renderHeader(), content));
+    rootEl.append(h("div", { class: "ca-root" }, renderHeader(), content, renderPickerOverlay()));
   };
 
   const onTabReady = (root) => {
