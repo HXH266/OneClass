@@ -1,7 +1,7 @@
 export const manifest = {
   id: "onethu.class-affairs",
-  name: "班务",
-  version: "0.3.32",
+  name: "OneClass",
+  version: "0.3.33",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
