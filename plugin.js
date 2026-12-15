@@ -1,7 +1,7 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "班务",
-  version: "0.3.14",
+  version: "0.3.15",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
@@ -74,6 +74,13 @@ const WORKSPACE_DIRS = [
 const CSS = `
 [data-plg="onethu.class-affairs"] .ca-root {
   --ca-radius: 12px;
+  --ca-card-bg: var(--surface-2, #f4f6fa);
+  --ca-card-bg: color-mix(in srgb, var(--surface, #ffffff) 90%, var(--primary, #1f6feb) 10%);
+  --ca-soft-bg: var(--surface-2, #eef1f6);
+  --ca-soft-bg: color-mix(in srgb, var(--surface-2, #f6f8fa) 85%, var(--primary, #1f6feb) 15%);
+  --ca-card-border: var(--border, #c9d4e5);
+  --ca-card-border: color-mix(in srgb, var(--border, #d0d7de) 65%, var(--primary, #1f6feb) 35%);
+  --ca-card-shadow: 0 1px 2px rgba(15, 23, 42, .06), 0 1px 4px rgba(15, 23, 42, .04);
   padding: 18px 20px 28px; color: var(--text-1, #1f2328); font-size: 14px; line-height: 1.55; box-sizing: border-box;
 }
 [data-plg="onethu.class-affairs"] .ca-root * { box-sizing: border-box; }
@@ -82,7 +89,7 @@ const CSS = `
 [data-plg="onethu.class-affairs"] .ca-meta { margin-top: 2px; color: var(--text-2, #57606a); font-size: 12.5px; }
 [data-plg="onethu.class-affairs"] .ca-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 [data-plg="onethu.class-affairs"] .ca-btn {
-  appearance: none; border: 1px solid var(--border, #d0d7de); background: var(--surface, #fff);
+  appearance: none; border: 1px solid var(--border, #d0d7de); background: var(--ca-card-bg, var(--surface, #fff));
   color: var(--text-1, #1f2328); border-radius: 8px; padding: 6px 12px; font-size: 13px; cursor: pointer;
 }
 [data-plg="onethu.class-affairs"] .ca-btn:hover { background: var(--hover, rgba(127,127,127,.12)); }
@@ -102,7 +109,7 @@ const CSS = `
 [data-plg="onethu.class-affairs"] .ca-banner.ca-warn { border-color: var(--amber, #9a6700); color: var(--amber, #7a4b00); background: var(--amber-soft, rgba(154,103,0,.06)); }
 [data-plg="onethu.class-affairs"] .ca-banner.ca-ok { border-color: var(--green, #1a7f37); color: var(--green, #116329); background: var(--green-soft, rgba(26,127,55,.06)); }
 [data-plg="onethu.class-affairs"] .ca-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-bottom: 18px; }
-[data-plg="onethu.class-affairs"] .ca-stat { border: 1px solid var(--border-soft, #e5e7eb); background: var(--surface, #fff); border-radius: var(--ca-radius); padding: 10px 12px; }
+[data-plg="onethu.class-affairs"] .ca-stat { border: 1px solid var(--border-soft, #e5e7eb); background: var(--ca-card-bg, var(--surface, #fff)); border-radius: var(--ca-radius); padding: 10px 12px; }
 [data-plg="onethu.class-affairs"] .ca-stat-num { font-size: 20px; font-weight: 700; line-height: 1.2; }
 [data-plg="onethu.class-affairs"] .ca-stat-label { font-size: 12px; color: var(--text-2, #57606a); margin-top: 2px; }
 [data-plg="onethu.class-affairs"] .ca-section { margin-top: 16px; }
@@ -110,7 +117,7 @@ const CSS = `
 [data-plg="onethu.class-affairs"] .ca-section h2 { font-size: 15px; font-weight: 650; margin: 0; display: flex; align-items: center; gap: 6px; }
 [data-plg="onethu.class-affairs"] .ca-count { font-size: 11.5px; font-weight: 500; color: var(--text-3, #6e7781); background: var(--surface-2, #f3f4f6); border-radius: 999px; padding: 1px 8px; }
 [data-plg="onethu.class-affairs"] .ca-cards { display: grid; gap: 10px; }
-[data-plg="onethu.class-affairs"] .ca-card { border: 1px solid var(--border-soft, #e5e7eb); background: var(--surface, #fff); border-radius: var(--ca-radius); padding: 12px 14px; }
+[data-plg="onethu.class-affairs"] .ca-card { border: 1px solid var(--border-soft, #e5e7eb); background: var(--ca-card-bg, var(--surface, #fff)); border-radius: var(--ca-radius); padding: 12px 14px; }
 [data-plg="onethu.class-affairs"] .ca-card.ca-muted { opacity: .68; }
 [data-plg="onethu.class-affairs"] .ca-card-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 [data-plg="onethu.class-affairs"] .ca-card-title { font-size: 14px; font-weight: 650; margin: 0; }
@@ -121,13 +128,13 @@ const CSS = `
 [data-plg="onethu.class-affairs"] .ca-tag.ca-pin { border-color: var(--primary, #1f6feb); color: var(--primary, #1f6feb); background: var(--primary-soft, rgba(31,111,235,.08)); }
 [data-plg="onethu.class-affairs"] .ca-tag.ca-due { border-color: var(--amber, #9a6700); color: var(--amber, #7a4b00); background: var(--amber-soft, rgba(154,103,0,.08)); }
 [data-plg="onethu.class-affairs"] .ca-empty { border: 1px dashed var(--border, #d0d7de); border-radius: var(--ca-radius); padding: 14px; text-align: center; color: var(--text-3, #6e7781); font-size: 13px; }
-[data-plg="onethu.class-affairs"] .ca-setup { border: 1px solid var(--border-soft, #e5e7eb); background: var(--surface, #fff); border-radius: var(--ca-radius); padding: 16px; }
+[data-plg="onethu.class-affairs"] .ca-setup { border: 1px solid var(--border-soft, #e5e7eb); background: var(--ca-card-bg, var(--surface, #fff)); border-radius: var(--ca-radius); padding: 16px; }
 [data-plg="onethu.class-affairs"] .ca-setup h2 { margin: 0 0 4px; font-size: 16px; }
 [data-plg="onethu.class-affairs"] .ca-setup p { margin: 0 0 12px; color: var(--text-2, #57606a); font-size: 13px; }
 [data-plg="onethu.class-affairs"] .ca-idbox { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--surface-2, #f6f8fa); border: 1px solid var(--border-soft, #e5e7eb); border-radius: 8px; padding: 8px 10px; margin: 8px 0 12px; font-size: 12px; word-break: break-all; }
 [data-plg="onethu.class-affairs"] .ca-idbox code { font-family: var(--font-mono, monospace); }
 [data-plg="onethu.class-affairs"] .ca-repos { display: grid; gap: 8px; margin-top: 10px; }
-[data-plg="onethu.class-affairs"] .ca-repo { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; text-align: left; border: 1px solid var(--border-soft, #e5e7eb); background: var(--surface, #fff); border-radius: 10px; padding: 10px 12px; cursor: pointer; color: inherit; font: inherit; }
+[data-plg="onethu.class-affairs"] .ca-repo { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; text-align: left; border: 1px solid var(--border-soft, #e5e7eb); background: var(--ca-card-bg, var(--surface, #fff)); border-radius: 10px; padding: 10px 12px; cursor: pointer; color: inherit; font: inherit; }
 [data-plg="onethu.class-affairs"] .ca-repo:hover { border-color: var(--primary, #1f6feb); background: var(--hover, rgba(127,127,127,.06)); }
 [data-plg="onethu.class-affairs"] .ca-repo-name { font-weight: 600; }
 [data-plg="onethu.class-affairs"] .ca-repo-sub { font-size: 12px; color: var(--text-2, #57606a); margin-top: 2px; }
@@ -136,14 +143,14 @@ const CSS = `
 [data-plg="onethu.class-affairs"] .ca-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
 [data-plg="onethu.class-affairs"] .ca-pre { white-space: pre-wrap; word-break: break-word; background: var(--surface-2, #f6f8fa); border: 1px solid var(--border-soft, #e5e7eb); border-radius: 8px; padding: 10px 12px; font-size: 13px; max-height: 360px; overflow: auto; }
 [data-plg="onethu.class-affairs"] .ca-link { color: var(--primary, #1f6feb); word-break: break-all; }
-[data-plg="onethu.class-affairs"] .ca-file-row { display: flex; align-items: center; gap: 8px; justify-content: space-between; padding: 7px 10px; border: 1px solid var(--border-soft, #e5e7eb); border-radius: 8px; background: var(--surface, #fff); margin-bottom: 6px; }
+[data-plg="onethu.class-affairs"] .ca-file-row { display: flex; align-items: center; gap: 8px; justify-content: space-between; padding: 7px 10px; border: 1px solid var(--border-soft, #e5e7eb); border-radius: 8px; background: var(--ca-card-bg, var(--surface, #fff)); margin-bottom: 6px; }
 [data-plg="onethu.class-affairs"] .ca-file-btn { appearance: none; border: none; background: transparent; color: inherit; cursor: pointer; font: inherit; text-align: left; padding: 0; flex: 1; }
 [data-plg="onethu.class-affairs"] .ca-muted { color: var(--text-3, #6e7781); }
-[data-plg="onethu.class-affairs"] .ca-classcard { border: 1px solid var(--border-soft, #e5e7eb); border-radius: 16px; overflow: hidden; background: var(--surface, #fff); margin-bottom: 18px; box-shadow: var(--shadow-1, none); }
+[data-plg="onethu.class-affairs"] .ca-classcard { border: 1px solid var(--border-soft, #e5e7eb); border-radius: 16px; overflow: hidden; background: var(--ca-card-bg, var(--surface, #fff)); margin-bottom: 18px; box-shadow: var(--shadow-1, none); }
 [data-plg="onethu.class-affairs"] .ca-classbanner { height: 150px; background-size: cover; background-position: center; background-color: var(--surface-2, #eef2f7); }
 [data-plg="onethu.class-affairs"] .ca-classbanner-fallback { background: linear-gradient(135deg, var(--primary, #1f6feb), #7c3aed); }
 [data-plg="onethu.class-affairs"] .ca-classcard-body { display: flex; gap: 14px; align-items: flex-start; padding: 0 18px 16px; flex-wrap: wrap; margin-top: -34px; position: relative; }
-[data-plg="onethu.class-affairs"] .ca-classemblem { width: 76px; height: 76px; border-radius: 50%; object-fit: cover; border: 3px solid var(--surface, #fff); background: var(--surface, #fff); box-shadow: 0 2px 8px rgba(0,0,0,.12); flex: none; }
+[data-plg="onethu.class-affairs"] .ca-classemblem { width: 76px; height: 76px; border-radius: 50%; object-fit: cover; border: 3px solid var(--surface, #fff); background: var(--ca-card-bg, var(--surface, #fff)); box-shadow: 0 2px 8px rgba(0,0,0,.12); flex: none; }
 [data-plg="onethu.class-affairs"] .ca-emblem-fallback { display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 700; color: #fff; background: linear-gradient(135deg, var(--primary, #1f6feb), #7c3aed); }
 [data-plg="onethu.class-affairs"] .ca-classinfo { flex: 1; min-width: 220px; padding-top: 40px; }
 [data-plg="onethu.class-affairs"] .ca-classname { font-size: 24px; font-weight: 750; line-height: 1.2; }
@@ -158,7 +165,7 @@ const CSS = `
 [data-plg="onethu.class-affairs"] .ca-cal-views button { appearance: none; border: none; background: transparent; color: var(--text-2, #57606a); padding: 5px 12px; font-size: 12.5px; cursor: pointer; }
 [data-plg="onethu.class-affairs"] .ca-cal-views button.is-active { background: var(--primary, #1f6feb); color: var(--on-primary, #fff); }
 [data-plg="onethu.class-affairs"] .ca-cal-range { font-weight: 600; font-size: 13px; }
-[data-plg="onethu.class-affairs"] .ca-cal-scroll { overflow-x: auto; border: 1px solid var(--border-soft, #e5e7eb); border-radius: 12px; background: var(--surface, #fff); }
+[data-plg="onethu.class-affairs"] .ca-cal-scroll { overflow-x: auto; border: 1px solid var(--border-soft, #e5e7eb); border-radius: 12px; background: var(--ca-card-bg, var(--surface, #fff)); }
 [data-plg="onethu.class-affairs"] .ca-cal-week { display: grid; grid-template-columns: repeat(7, minmax(110px, 1fr)); }
 [data-plg="onethu.class-affairs"] .ca-cal-wday { border-right: 1px solid var(--border-soft, #e5e7eb); min-height: 190px; display: flex; flex-direction: column; }
 [data-plg="onethu.class-affairs"] .ca-cal-wday:last-child { border-right: none; }
@@ -182,7 +189,7 @@ const CSS = `
 [data-plg="onethu.class-affairs"] .ca-cal-cell .ca-cal-item { font-size: 10.5px; padding: 2px 4px; }
 [data-plg="onethu.class-affairs"] .ca-cal-more { font-size: 10.5px; color: var(--text-3, #6e7781); }
 [data-plg="onethu.class-affairs"] .ca-explorer { display: flex; gap: 12px; align-items: flex-start; }
-[data-plg="onethu.class-affairs"] .ca-exp-side { width: 170px; flex: none; border: 1px solid var(--border-soft, #e5e7eb); border-radius: 12px; background: var(--surface, #fff); padding: 8px; display: flex; flex-direction: column; gap: 2px; }
+[data-plg="onethu.class-affairs"] .ca-exp-side { width: 170px; flex: none; border: 1px solid var(--border-soft, #e5e7eb); border-radius: 12px; background: var(--ca-card-bg, var(--surface, #fff)); padding: 8px; display: flex; flex-direction: column; gap: 2px; }
 [data-plg="onethu.class-affairs"] .ca-exp-side-title { font-size: 11.5px; color: var(--text-3, #6e7781); padding: 4px 6px; }
 [data-plg="onethu.class-affairs"] .ca-exp-place { appearance: none; text-align: left; border: none; background: transparent; color: var(--text-1, #1f2328); border-radius: 7px; padding: 5px 8px; font-size: 12.5px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 [data-plg="onethu.class-affairs"] .ca-exp-place:hover { background: var(--hover, rgba(127,127,127,.1)); }
@@ -195,7 +202,7 @@ const CSS = `
 [data-plg="onethu.class-affairs"] .ca-exp-crumb { appearance: none; border: none; background: transparent; color: var(--primary, #1f6feb); cursor: pointer; font: inherit; padding: 2px 4px; border-radius: 4px; }
 [data-plg="onethu.class-affairs"] .ca-exp-crumb:hover { background: var(--hover, rgba(127,127,127,.1)); }
 [data-plg="onethu.class-affairs"] .ca-exp-crumb-sep { color: var(--text-3, #6e7781); }
-[data-plg="onethu.class-affairs"] .ca-exp-list { border: 1px solid var(--border-soft, #e5e7eb); border-radius: 12px; overflow: hidden; background: var(--surface, #fff); }
+[data-plg="onethu.class-affairs"] .ca-exp-list { border: 1px solid var(--border-soft, #e5e7eb); border-radius: 12px; overflow: hidden; background: var(--ca-card-bg, var(--surface, #fff)); }
 [data-plg="onethu.class-affairs"] .ca-exp-row { display: flex; align-items: center; gap: 8px; padding: 7px 12px; border-bottom: 1px solid var(--border-soft, #eef1f5); font-size: 13px; cursor: pointer; }
 [data-plg="onethu.class-affairs"] .ca-exp-row:last-child { border-bottom: none; }
 [data-plg="onethu.class-affairs"] .ca-exp-row:not(.ca-exp-header):hover { background: var(--hover, rgba(127,127,127,.06)); }
@@ -208,11 +215,11 @@ const CSS = `
 [data-plg="onethu.class-affairs"] .ca-exp-col-time { width: 128px; flex: none; color: var(--text-2, #57606a); font-size: 12px; }
 [data-plg="onethu.class-affairs"] .ca-exp-col-type { width: 70px; flex: none; color: var(--text-3, #6e7781); font-size: 12px; }
 [data-plg="onethu.class-affairs"] .ca-exp-col-ops { width: 112px; flex: none; display: flex; gap: 4px; justify-content: flex-end; }
-[data-plg="onethu.class-affairs"] .ca-exp-preview { border: 1px solid var(--border-soft, #e5e7eb); border-radius: 12px; background: var(--surface, #fff); padding: 10px 12px; }
+[data-plg="onethu.class-affairs"] .ca-exp-preview { border: 1px solid var(--border-soft, #e5e7eb); border-radius: 12px; background: var(--ca-card-bg, var(--surface, #fff)); padding: 10px 12px; }
 [data-plg="onethu.class-affairs"] .ca-exp-preview-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: 13px; }
 [data-plg="onethu.class-affairs"] .ca-exp-preview-text { max-height: 480px; }
 [data-plg="onethu.class-affairs"] .ca-exp-preview-img { max-width: 100%; max-height: 480px; border-radius: 8px; display: block; margin: 0 auto; }
-[data-plg="onethu.class-affairs"] .ca-tl { border: 1px solid var(--border-soft, #e5e7eb); border-radius: 14px; background: var(--surface, #fff); overflow: hidden; }
+[data-plg="onethu.class-affairs"] .ca-tl { border: 1px solid var(--border-soft, #e5e7eb); border-radius: 14px; background: var(--ca-card-bg, var(--surface, #fff)); overflow: hidden; }
 [data-plg="onethu.class-affairs"] .ca-tl-allday { display: flex; border-bottom: 1px solid var(--border-soft, #e5e7eb); background: var(--surface-2, #f8fafc); }
 [data-plg="onethu.class-affairs"] .ca-tl-allday-label { width: 52px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--text-3, #6e7781); border-right: 1px solid var(--border-soft, #e5e7eb); }
 [data-plg="onethu.class-affairs"] .ca-tl-allday-cols { flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
@@ -223,7 +230,7 @@ const CSS = `
 [data-plg="onethu.class-affairs"] .ca-tl-allday-chip.is-meeting { border-left-color: #d97706; background: rgba(217,119,6,.12); }
 [data-plg="onethu.class-affairs"] .ca-tl-scroll { overflow: auto; max-height: 620px; }
 [data-plg="onethu.class-affairs"] .ca-tl-inner { min-width: 680px; }
-[data-plg="onethu.class-affairs"] .ca-tl-dayhead { position: sticky; top: 0; z-index: 5; display: flex; background: var(--surface, #fff); border-bottom: 1px solid var(--border, #d0d7de); }
+[data-plg="onethu.class-affairs"] .ca-tl-dayhead { position: sticky; top: 0; z-index: 5; display: flex; background: var(--ca-card-bg, var(--surface, #fff)); border-bottom: 1px solid var(--border, #d0d7de); }
 [data-plg="onethu.class-affairs"] .ca-tl-gutter-head { width: 52px; flex: none; }
 [data-plg="onethu.class-affairs"] .ca-tl-day-strip { flex: 1; display: flex; min-width: 0; }
 [data-plg="onethu.class-affairs"] .ca-tl-day-cell { flex: 1; min-width: 0; text-align: center; padding: 8px 2px 6px; border-left: 1px solid var(--border-soft, #e5e7eb); font-size: 12px; font-weight: 600; color: var(--text-2, #57606a); font-variant-numeric: tabular-nums; }
@@ -253,7 +260,7 @@ const CSS = `
 [data-plg="onethu.class-affairs"] .ca-roles-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 [data-plg="onethu.class-affairs"] .ca-roles-title { font-size: 18px; font-weight: 700; }
 [data-plg="onethu.class-affairs"] .ca-avatar { border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; flex: none; }
-[data-plg="onethu.class-affairs"] .ca-identity-card { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; border: 1px solid var(--border-soft, #e5e7eb); border-radius: 14px; background: var(--surface, #fff); margin-bottom: 14px; flex-wrap: wrap; }
+[data-plg="onethu.class-affairs"] .ca-identity-card { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; border: 1px solid var(--border-soft, #e5e7eb); border-radius: 14px; background: var(--ca-card-bg, var(--surface, #fff)); margin-bottom: 14px; flex-wrap: wrap; }
 [data-plg="onethu.class-affairs"] .ca-identity-main { flex: 1; min-width: 220px; }
 [data-plg="onethu.class-affairs"] .ca-identity-name { font-size: 17px; font-weight: 700; }
 [data-plg="onethu.class-affairs"] .ca-identity-actions { display: flex; gap: 6px; align-items: center; padding-top: 4px; }
@@ -279,7 +286,7 @@ const CSS = `
 [data-plg="onethu.class-affairs"] .ca-roles-bottom { display: flex; flex-direction: column; gap: 10px; }
 [data-plg="onethu.class-affairs"] .ca-roles-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 [data-plg="onethu.class-affairs"] .ca-roles-side { width: 300px; flex: none; display: flex; flex-direction: column; gap: 10px; position: sticky; top: 10px; max-height: calc(100vh - 110px); overflow-y: auto; padding-right: 2px; }
-[data-plg="onethu.class-affairs"] .ca-side-card { border: 1px solid var(--border-soft, #e5e7eb); border-radius: 12px; background: var(--surface, #fff); padding: 12px; }
+[data-plg="onethu.class-affairs"] .ca-side-card { border: 1px solid var(--border-soft, #e5e7eb); border-radius: 12px; background: var(--ca-card-bg, var(--surface, #fff)); padding: 12px; }
 [data-plg="onethu.class-affairs"] .ca-side-card h3 { margin: 0 0 8px; font-size: 14px; font-weight: 650; }
 [data-plg="onethu.class-affairs"] .ca-groupid { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
 [data-plg="onethu.class-affairs"] .ca-groupid strong { font-family: var(--font-mono, monospace); font-size: 16px; }
@@ -292,12 +299,12 @@ const CSS = `
 [data-plg="onethu.class-affairs"] .ca-matrix th { background: var(--surface-2, #f6f8fa); font-weight: 600; }
 [data-plg="onethu.class-affairs"] .ca-matrix-cell { text-align: center; }
 [data-plg="onethu.class-affairs"] .ca-member-toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-[data-plg="onethu.class-affairs"] .ca-inp { border: 1px solid var(--border, #d0d7de); border-radius: 8px; padding: 6px 10px; font-size: 12.5px; background: var(--surface, #fff); color: var(--text-1, #1f2328); min-width: 200px; }
+[data-plg="onethu.class-affairs"] .ca-inp { border: 1px solid var(--border, #d0d7de); border-radius: 8px; padding: 6px 10px; font-size: 12.5px; background: var(--ca-card-bg, var(--surface, #fff)); color: var(--text-1, #1f2328); min-width: 200px; }
 [data-plg="onethu.class-affairs"] .ca-filter-chips { display: flex; gap: 5px; flex-wrap: wrap; }
-[data-plg="onethu.class-affairs"] .ca-filter-chip { appearance: none; border: 1px solid var(--border, #d0d7de); background: var(--surface, #fff); color: var(--text-2, #57606a); border-radius: 999px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
+[data-plg="onethu.class-affairs"] .ca-filter-chip { appearance: none; border: 1px solid var(--border, #d0d7de); background: var(--ca-card-bg, var(--surface, #fff)); color: var(--text-2, #57606a); border-radius: 999px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
 [data-plg="onethu.class-affairs"] .ca-filter-chip:hover { background: var(--hover, rgba(127,127,127,.1)); }
 [data-plg="onethu.class-affairs"] .ca-filter-chip.is-active { background: var(--primary, #1f6feb); border-color: var(--primary, #1f6feb); color: var(--on-primary, #fff); }
-[data-plg="onethu.class-affairs"] .ca-member-table { border: 1px solid var(--border-soft, #e5e7eb); border-radius: 12px; background: var(--surface, #fff); overflow: hidden; }
+[data-plg="onethu.class-affairs"] .ca-member-table { border: 1px solid var(--border-soft, #e5e7eb); border-radius: 12px; background: var(--ca-card-bg, var(--surface, #fff)); overflow: hidden; }
 [data-plg="onethu.class-affairs"] .ca-member-row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--border-soft, #eef1f5); font-size: 13px; }
 [data-plg="onethu.class-affairs"] .ca-member-row:last-child { border-bottom: none; }
 [data-plg="onethu.class-affairs"] .ca-member-thead { background: var(--surface-2, #f6f8fa); color: var(--text-2, #57606a); font-size: 12px; font-weight: 600; }
@@ -317,6 +324,8 @@ const CSS = `
   [data-plg="onethu.class-affairs"] .ca-m-col-acc { display: none; }
   [data-plg="onethu.class-affairs"] .ca-member-thead .ca-m-col-acc { display: none; }
 }
+[data-plg="onethu.class-affairs"] :is(.ca-card, .ca-classcard, .ca-identity-card, .ca-side-card, .ca-member-table, .ca-setup, .ca-tl, .ca-cal-scroll, .ca-exp-side, .ca-exp-list, .ca-exp-preview, .ca-stat, .ca-repo, .ca-file-row) { border-color: var(--ca-card-border, var(--border-soft, #e5e7eb)); box-shadow: var(--ca-card-shadow, none); }
+[data-plg="onethu.class-affairs"] .ca-card:hover { box-shadow: 0 2px 8px rgba(15, 23, 42, .08); }
 `;
 
 export default async function activate(ctx) {
