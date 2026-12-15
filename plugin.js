@@ -1,7 +1,7 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "OneClass",
-  version: "0.4.7",
+  version: "0.4.9",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
@@ -618,6 +618,59 @@ const CSS = `
   [data-plg="onethu.class-affairs"] .ca-agenda-row { gap: 6px; }
   [data-plg="onethu.class-affairs"] .ca-action-form .ca-inp { flex: 1 1 100%; }
   [data-plg="onethu.class-affairs"] .ca-foot { font-size: 11px; }
+}
+
+/* ═════════ 画廊 / 灯箱 ═════════ */
+[data-plg="onethu.class-affairs"] .ca-gallery-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+[data-plg="onethu.class-affairs"] .ca-gallery-title-big { margin: 0 0 3px; font-size: 19px; font-weight: 750; }
+[data-plg="onethu.class-affairs"] .ca-gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
+[data-plg="onethu.class-affairs"] .ca-gallery-card { padding: 0; border: 1px solid var(--ca-card-border, var(--border-soft, #e5e7eb)); border-radius: 14px; overflow: hidden; background: var(--ca-card-bg, #fff); color: inherit; font: inherit; text-align: left; cursor: pointer; box-shadow: var(--ca-card-shadow, none); transition: transform .14s ease, box-shadow .14s ease; display: flex; flex-direction: column; }
+[data-plg="onethu.class-affairs"] .ca-gallery-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,.12); }
+[data-plg="onethu.class-affairs"] .ca-gallery-cover { position: relative; aspect-ratio: 4 / 3; background: var(--surface-2, #f1f3f6); overflow: hidden; }
+[data-plg="onethu.class-affairs"] .ca-gallery-cover-img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .25s ease; }
+[data-plg="onethu.class-affairs"] .ca-gallery-card:hover .ca-gallery-cover-img { transform: scale(1.05); }
+[data-plg="onethu.class-affairs"] .ca-gallery-cover-fallback { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 42px; font-weight: 700; color: #fff; background: linear-gradient(135deg, var(--primary, #6d28d9), #a78bfa); }
+[data-plg="onethu.class-affairs"] .ca-gallery-cover-scrim { position: absolute; inset: 0; background: linear-gradient(transparent 55%, rgba(0,0,0,.55)); pointer-events: none; }
+[data-plg="onethu.class-affairs"] .ca-gallery-count { position: absolute; right: 8px; top: 8px; z-index: 1; background: rgba(0,0,0,.55); color: #fff; font-size: 11px; padding: 2px 7px; border-radius: 999px; backdrop-filter: blur(4px); }
+[data-plg="onethu.class-affairs"] .ca-gallery-card-info { padding: 10px 12px 11px; display: flex; flex-direction: column; gap: 5px; }
+[data-plg="onethu.class-affairs"] .ca-gallery-card-title { font-weight: 650; font-size: 14px; line-height: 1.35; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+[data-plg="onethu.class-affairs"] .ca-gallery-card-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 11.5px; color: var(--text-3, #6e7781); }
+[data-plg="onethu.class-affairs"] .ca-album-detail-titlewrap { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+[data-plg="onethu.class-affairs"] .ca-album-detail-head { align-items: flex-start; margin-bottom: 10px; }
+[data-plg="onethu.class-affairs"] .ca-masonry { columns: 4 170px; column-gap: 10px; }
+[data-plg="onethu.class-affairs"] .ca-masonry-item { display: block; width: 100%; break-inside: avoid; -webkit-column-break-inside: avoid; page-break-inside: avoid; margin: 0 0 10px; padding: 0; border: 1px solid var(--border-soft, #e5e7eb); border-radius: 11px; overflow: hidden; background: var(--surface-2, #f1f3f6); cursor: zoom-in; position: relative; text-align: left; vertical-align: top; }
+[data-plg="onethu.class-affairs"] .ca-masonry-img { display: block; width: 100%; height: auto; transition: transform .18s ease; }
+[data-plg="onethu.class-affairs"] .ca-masonry-item:hover .ca-masonry-img { transform: scale(1.025); }
+[data-plg="onethu.class-affairs"] .ca-masonry-ph { width: 100%; aspect-ratio: 4/3; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--text-3, #6e7781); }
+[data-plg="onethu.class-affairs"] .ca-masonry-name { position: absolute; left: 0; right: 0; bottom: 0; padding: 16px 8px 5px; background: linear-gradient(transparent, rgba(0,0,0,.62)); color: #fff; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transition: opacity .15s ease; }
+[data-plg="onethu.class-affairs"] .ca-masonry-item:hover .ca-masonry-name { opacity: 1; }
+[data-plg="onethu.class-affairs"] .ca-gallery-empty { margin-top: 6px; }
+[data-plg="onethu.class-affairs"] .ca-lightbox-backdrop { background: rgba(0,0,0,.94); padding: 0; z-index: 21200; }
+[data-plg="onethu.class-affairs"] .ca-preview-modal.ca-lightbox { width: 100vw; height: 100vh; max-height: 100vh; max-width: 100vw; border-radius: 0; border: none; background: #0b0b0d; color: #fff; }
+[data-plg="onethu.class-affairs"] .ca-lightbox-head { background: rgba(255,255,255,.05); border-bottom: 1px solid rgba(255,255,255,.1); padding: 10px 14px; color: #fff; }
+[data-plg="onethu.class-affairs"] .ca-lightbox-titlewrap { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
+[data-plg="onethu.class-affairs"] .ca-lightbox-titlewrap strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
+[data-plg="onethu.class-affairs"] .ca-lightbox .ca-preview-count { color: rgba(255,255,255,.72); }
+[data-plg="onethu.class-affairs"] .ca-lightbox .ca-btn { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.22); color: #fff; }
+[data-plg="onethu.class-affairs"] .ca-lightbox .ca-btn:hover { background: rgba(255,255,255,.22); }
+[data-plg="onethu.class-affairs"] .ca-lightbox-stage { background: #000; padding: 12px 54px; overflow: auto; flex: 1; min-height: 0; }
+[data-plg="onethu.class-affairs"] .ca-lightbox .ca-preview-img { max-width: 100%; max-height: calc(100vh - 140px); object-fit: contain; border-radius: 4px; cursor: zoom-in; transition: transform .18s ease; }
+[data-plg="onethu.class-affairs"] .ca-lightbox .ca-preview-img.is-zoomed { transform: scale(1.75); cursor: zoom-out; }
+[data-plg="onethu.class-affairs"] .ca-lightbox-nav { background: rgba(255,255,255,.16); width: 40px; height: 40px; font-size: 28px; }
+[data-plg="onethu.class-affairs"] .ca-lightbox-nav:hover { background: rgba(255,255,255,.3); }
+[data-plg="onethu.class-affairs"] .ca-lightbox-foot { padding: 8px 12px; text-align: center; font-size: 11.5px; color: rgba(255,255,255,.55); background: rgba(255,255,255,.03); border-top: 1px solid rgba(255,255,255,.08); }
+@media (max-width: 640px) {
+  [data-plg="onethu.class-affairs"] .ca-gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  [data-plg="onethu.class-affairs"] .ca-gallery-title-big { font-size: 17px; }
+  [data-plg="onethu.class-affairs"] .ca-gallery-card-info { padding: 8px 9px 9px; }
+  [data-plg="onethu.class-affairs"] .ca-gallery-card-title { font-size: 12.5px; }
+  [data-plg="onethu.class-affairs"] .ca-masonry { columns: 2 130px; column-gap: 7px; }
+  [data-plg="onethu.class-affairs"] .ca-masonry-item { margin-bottom: 7px; border-radius: 9px; }
+  [data-plg="onethu.class-affairs"] .ca-masonry-name { opacity: 1; font-size: 10px; padding: 12px 6px 4px; }
+  [data-plg="onethu.class-affairs"] .ca-album-detail-head { gap: 8px; }
+  [data-plg="onethu.class-affairs"] .ca-lightbox-stage { padding: 8px 36px; }
+  [data-plg="onethu.class-affairs"] .ca-lightbox-nav { width: 34px; height: 34px; font-size: 24px; }
+  [data-plg="onethu.class-affairs"] .ca-lightbox-foot { font-size: 10.5px; }
 }
 
 `;
@@ -1799,6 +1852,10 @@ export default async function activate(ctx) {
     meetingActionEdit: null,
     picker: null,
     albumPreview: null,
+    albumZoom: false,
+    albumCovers: {},
+    albumCoverKey: "",
+    albumCoverPending: "",
     wizard: { active: false, mode: "welcome", step: 1, className: "", grade: "", term: "", error: "", progress: [], created: null, joinBusy: false, joinError: "", joinNotice: "", joinMatches: [], joinToken: "" },
     approvalOpen: false,
     approvalText: "",
@@ -3347,6 +3404,12 @@ export default async function activate(ctx) {
     state.notice = "资料索引已删除";
     await reload();
   };
+  const imageMimeOfName = (name) => {
+    const ext = (String(name || "").split(".").pop() || "png").toLowerCase();
+    if (ext === "jpg" || ext === "jpeg") return "jpeg";
+    if (ext === "svg") return "svg+xml";
+    return ext;
+  };
   const previewMaterial = async (entry) => {
     const path = normalizeRoot(`${state.materialsPath}/${entry.name}`);
     const isText = /\.(md|txt|json|csv|ya?ml|log|xml|html?|css|js|ts|py|java|c|cpp|h|tex)$/i.test(entry.name);
@@ -3356,8 +3419,7 @@ export default async function activate(ctx) {
       render();
       try {
         const b64 = await api.cloud.readBase64(binding.repoId, joinRoot(binding.rootPath, `materials${path}`), 5 * 1024 * 1024);
-        const ext = (entry.name.split(".").pop() || "png").toLowerCase();
-        const mime = ext === "jpg" ? "jpeg" : ext;
+        const mime = imageMimeOfName(entry.name);
         state.preview = { name: entry.name, mode: "image", content: "", dataUrl: `data:image/${mime};base64,${b64}` };
       } catch (e) {
         state.preview = { name: entry.name, mode: "text", content: `图片读取失败：${friendlyError(e)}` };
@@ -3462,12 +3524,34 @@ export default async function activate(ctx) {
     for (const e of images) {
       try {
         const b64 = await api.cloud.readBase64(binding.repoId, joinRoot(binding.rootPath, `${albumFolderOf(activity)}/${e.name}`), 5 * 1024 * 1024);
-        const ext = (e.name.split(".").pop() || "png").toLowerCase();
-        const mime = ext === "jpg" ? "jpeg" : ext;
+        const mime = imageMimeOfName(e.name);
         photos.push({ name: e.name, dataUrl: `data:image/${mime};base64,${b64}` });
       } catch { /* 单张读取失败忽略 */ }
     }
     return photos;
+  };
+  const albumCoverKeyOf = (albums) => (albums || []).map((a) => `${a.id}:${a.updatedAt || a.date || ""}`).join("|");
+  const loadAlbumCovers = async (albums, key) => {
+    const out = {};
+    await mapLimit(albums || [], 3, async (al) => {
+      try {
+        const entries = await api.cloud.list(binding.repoId, joinRoot(binding.rootPath, albumFolderOf(al)));
+        const images = entries.filter((e) => e.kind === "file" && isImageName(e.name));
+        let cover = "";
+        if (images.length && typeof api.cloud.readBase64 === "function") {
+          try {
+            const b64 = await api.cloud.readBase64(binding.repoId, joinRoot(binding.rootPath, `${albumFolderOf(al)}/${images[0].name}`), 5 * 1024 * 1024);
+            const mime = imageMimeOfName(images[0].name);
+            cover = `data:image/${mime};base64,${b64}`;
+          } catch { /* 封面读取失败忽略 */ }
+        }
+        out[al.id] = { cover, count: images.length, total: entries.filter((e) => e.name !== "album.json").length };
+      } catch { out[al.id] = { cover: "", count: 0, total: 0 }; }
+    });
+    state.albumCovers = out;
+    state.albumCoverKey = key;
+    state.albumCoverPending = "";
+    render();
   };
   const openAlbum = async (activity, opts = {}) => {
     if (!activity) return;
@@ -3475,6 +3559,7 @@ export default async function activate(ctx) {
     state.albumPhotos = [];
     state.albumPhotosOpen = false;
     state.albumPreview = null;
+    state.albumZoom = false;
     state.albumLoading = true;
     state.albumError = "";
     if (!opts.stay) state.tab = "albums";
@@ -4808,16 +4893,16 @@ export default async function activate(ctx) {
     const images = files.filter((e) => e.kind === "file" && isImageName(e.name));
     const others = files.filter((e) => !(e.kind === "file" && isImageName(e.name)));
     const photoMap = new Map((state.albumPhotos || []).map((p) => [p.name, p]));
-    if (!images.length && !others.length) return h("div", { class: "ca-empty", text: "相册还没有照片，可点击「上传照片」添加。" });
-    return h("div", {},
-      images.length ? h("div", { class: "ca-album-grid" }, images.map((e) => {
+    if (!images.length && !others.length) return h("div", { class: "ca-empty ca-gallery-empty", text: "这个相册还没有照片，点击「上传照片」添加第一张吧。" });
+    return h("div", { class: "ca-gallery-body" },
+      images.length ? h("div", { class: "ca-masonry" }, images.map((e) => {
         const p = photoMap.get(e.name);
         return h("button", {
-          type: "button", class: "ca-album-tile", title: e.name,
-          onclick: () => { state.albumPreview = { activityId: activity.id, name: e.name }; render(); },
+          type: "button", class: "ca-masonry-item", title: e.name,
+          onclick: () => { state.albumPreview = { activityId: activity.id, name: e.name }; state.albumZoom = false; render(); },
         },
-          p ? h("img", { class: "ca-album-thumb", src: p.dataUrl, alt: e.name, loading: "lazy" }) : h("div", { class: "ca-album-ph", text: "加载中…" }),
-          h("span", { class: "ca-album-caption", text: e.name }),
+          p ? h("img", { class: "ca-masonry-img", src: p.dataUrl, alt: e.name, loading: "lazy" }) : h("div", { class: "ca-masonry-ph", text: "加载中…" }),
+          h("span", { class: "ca-masonry-name", text: e.name }),
         );
       })) : null,
       images.length && state.albumPhotosOpen && !state.albumPhotos.length && !state.albumLoading ? h("div", { class: "ca-sub", text: "图片读取失败或格式不支持，可下载原文件查看" }) : null,
@@ -4834,29 +4919,45 @@ export default async function activate(ctx) {
     const idx = photos.findIndex((p) => p.name === pv.name);
     if (idx < 0) return null;
     const p = photos[idx];
-    const close = () => { state.albumPreview = null; render(); };
+    const close = () => { state.albumPreview = null; state.albumZoom = false; render(); };
     const go = (delta) => {
       if (photos.length < 2) return;
       const ni = (idx + delta + photos.length) % photos.length;
       state.albumPreview = { ...pv, name: photos[ni].name };
+      state.albumZoom = false;
       render();
     };
+    let touchX = null;
     const activity = (state.data?.activities || []).find((a) => a.id === pv.activityId) || (state.data?.albums || []).find((a) => a.id === pv.activityId);
-    return h("div", { class: "ca-preview-backdrop", onclick: (ev) => { if (ev.target === ev.currentTarget) close(); } },
-      h("div", { class: "ca-preview-modal" },
-        h("div", { class: "ca-preview-head" },
-          h("strong", { text: p.name, title: p.name }),
-          h("span", { class: "ca-preview-count", text: `${idx + 1} / ${photos.length}` }),
+    const onTouchStart = (ev) => { touchX = ev.touches?.[0]?.clientX ?? null; };
+    const onTouchEnd = (ev) => {
+      if (touchX == null) return;
+      const x = ev.changedTouches?.[0]?.clientX ?? touchX;
+      const dx = x - touchX;
+      touchX = null;
+      if (Math.abs(dx) > 45) go(dx < 0 ? 1 : -1);
+    };
+    return h("div", { class: "ca-preview-backdrop ca-lightbox-backdrop", onclick: (ev) => { if (ev.target === ev.currentTarget) close(); } },
+      h("div", { class: "ca-preview-modal ca-lightbox" },
+        h("div", { class: "ca-preview-head ca-lightbox-head" },
+          h("div", { class: "ca-lightbox-titlewrap" },
+            h("strong", { text: p.name, title: p.name }),
+            h("span", { class: "ca-preview-count", text: `${idx + 1} / ${photos.length}` }),
+          ),
           h("div", { class: "ca-preview-actions" },
             activity ? btn("下载原图", () => void downloadAlbumFile(activity, { name: p.name }), { small: true }) : null,
             btn("关闭", close, { small: true }),
           ),
         ),
-        h("div", { class: "ca-preview-stage" },
-          photos.length > 1 ? h("button", { type: "button", class: "ca-preview-nav prev", title: "上一张", onclick: () => go(-1), text: "‹" }) : null,
-          h("img", { class: "ca-preview-img", src: p.dataUrl, alt: p.name }),
-          photos.length > 1 ? h("button", { type: "button", class: "ca-preview-nav next", title: "下一张", onclick: () => go(1), text: "›" }) : null,
+        h("div", { class: "ca-preview-stage ca-lightbox-stage", ontouchstart: onTouchStart, ontouchend: onTouchEnd },
+          photos.length > 1 ? h("button", { type: "button", class: "ca-preview-nav ca-lightbox-nav prev", title: "上一张", onclick: () => go(-1), text: "‹" }) : null,
+          h("img", {
+            class: `ca-preview-img${state.albumZoom ? " is-zoomed" : ""}`, src: p.dataUrl, alt: p.name,
+            onclick: () => { state.albumZoom = !state.albumZoom; render(); },
+          }),
+          photos.length > 1 ? h("button", { type: "button", class: "ca-preview-nav ca-lightbox-nav next", title: "下一张", onclick: () => go(1), text: "›" }) : null,
         ),
+        h("div", { class: "ca-lightbox-foot", text: "点击图片缩放 · 左右滑动切换 · ← → 切换 · Esc 关闭" }),
       ),
     );
   };
@@ -5404,42 +5505,83 @@ export default async function activate(ctx) {
     return h("div", {}, activitySection, renderSurveys());
   };
 
+  const renderAlbumDetail = (album) => {
+    const files = state.albumEntries || [];
+    const canCreate = can("activity.manage") || can("resource.manage");
+    const linked = !!album.activityId;
+    const imageCount = files.filter((e) => e.kind === "file" && isImageName(e.name)).length;
+    return h("div", { class: "ca-album-detail" },
+      h("div", { class: "ca-gallery-head ca-album-detail-head" },
+        h("div", { class: "ca-album-detail-titlewrap" },
+          h("button", { type: "button", class: "ca-btn ca-small ca-gallery-back", onclick: () => { state.albumOpen = null; state.albumEntries = []; state.albumPhotos = []; state.albumPhotosOpen = false; state.albumPreview = null; state.albumZoom = false; render(); }, text: "← 返回画廊" }),
+          h("h2", { class: "ca-gallery-title-big", text: album.title }),
+          h("div", { class: "ca-sub", text: [album.date ? fmtDate(album.date) : "", `${imageCount} 张照片`, linked ? "活动相册" : "独立相册"].filter(Boolean).join(" · ") }),
+        ),
+        h("div", { class: "ca-actions" },
+          btn(state.albumLoading ? "读取中…" : "刷新", () => void openAlbum(album, { stay: true }), { small: true, disabled: state.albumLoading }),
+          canCreate ? h("label", { class: "ca-btn ca-small ca-primary", style: "cursor:pointer" },
+            state.uploading ? "上传中…" : "上传照片",
+            h("input", {
+              type: "file", accept: "image/*", multiple: true, style: "display:none", disabled: state.uploading,
+              onchange: (ev) => { const fs = ev.target?.files; if (fs && fs.length) void uploadAlbum(album, fs); ev.target.value = ""; },
+            }),
+          ) : null,
+          (!linked && canCreate) ? btn("删除相册", () => void run(() => removeStandaloneAlbum(album)), { small: true, danger: true }) : null,
+        ),
+      ),
+      state.albumError ? h("div", { class: "ca-banner ca-warn", text: state.albumError }) : null,
+      state.albumLoading ? h("div", { class: "ca-loading", text: "读取相册中…" }) : null,
+      !state.albumLoading && !state.albumError ? renderAlbumGallery(album, files) : null,
+    );
+  };
   const renderAlbums = () => {
     const albums = state.data.albums || [];
     const canCreate = can("activity.manage") || can("resource.manage");
-    const albumSection = section("班级相册", albums, (a) => {
-      const isOpen = state.albumOpen === a.id;
-      const files = isOpen ? state.albumEntries : [];
+    if (state.albumOpen) {
+      const openOne = albums.find((a) => a.id === state.albumOpen);
+      if (openOne) return h("div", {}, renderAlbumDetail(openOne), state.albumOpen && (state.data.memories || []).length ? renderMemory() : null);
+      state.albumOpen = null;
+    }
+    const key = albumCoverKeyOf(albums);
+    if (albums.length && state.albumCoverKey !== key && state.albumCoverPending !== key) {
+      state.albumCoverPending = key;
+      setTimeout(() => { void loadAlbumCovers(albums, key); }, 0);
+    }
+    const cards = albums.map((a) => {
+      const meta = state.albumCovers[a.id] || {};
       const linked = !!a.activityId;
-      return h("article", { class: "ca-card" },
-        h("div", { class: "ca-card-head" },
-          h("h3", { class: "ca-card-title", text: a.title }),
-          linked ? h("span", { class: "ca-tag ca-pin", text: "活动相册" }) : h("span", { class: "ca-tag", text: "独立相册" }),
-          a.date ? h("span", { class: "ca-tag", text: fmtDate(a.date) }) : null,
-          h("div", { class: "ca-card-actions" },
-            btn(isOpen ? "刷新相册" : "打开相册", () => void openAlbum(a, { stay: true }), { small: true }),
-            canCreate ? h("label", { class: "ca-btn ca-small", style: "cursor:pointer" },
-              state.uploading ? "上传中…" : "上传照片",
-              h("input", {
-                type: "file", accept: "image/*", multiple: true, style: "display:none", disabled: state.uploading,
-                onchange: (ev) => { const fs = ev.target?.files; if (fs && fs.length) void uploadAlbum(a, fs); ev.target.value = ""; },
-              }),
-            ) : null,
-            (!linked && canCreate) ? btn("删除相册", () => void run(() => removeStandaloneAlbum(a)), { small: true, danger: true }) : null,
+      return h("button", { type: "button", class: "ca-gallery-card", title: a.title, onclick: () => void openAlbum(a, { stay: true }) },
+        h("div", { class: "ca-gallery-cover" },
+          meta.cover
+            ? h("img", { class: "ca-gallery-cover-img", src: meta.cover, alt: a.title, loading: "lazy" })
+            : h("div", { class: "ca-gallery-cover-fallback", text: String(a.title || "相").slice(0, 1) }),
+          meta.count ? h("span", { class: "ca-gallery-count", text: `${meta.count} 张` }) : null,
+          h("div", { class: "ca-gallery-cover-scrim" }),
+        ),
+        h("div", { class: "ca-gallery-card-info" },
+          h("div", { class: "ca-gallery-card-title", text: a.title }),
+          h("div", { class: "ca-gallery-card-meta" },
+            a.date ? h("span", { text: fmtDate(a.date) }) : null,
+            h("span", { class: linked ? "ca-tag ca-pin" : "ca-tag", text: linked ? "活动相册" : "独立相册" }),
           ),
         ),
-        h("div", { class: "ca-sub", text: `相册文件夹：${albumFolderOf(a)}/` }),
-        isOpen ? h("div", { class: "ca-section" },
-          state.albumLoading ? h("div", { class: "ca-loading", text: "读取相册中…" }) : null,
-          state.albumError ? h("div", { class: "ca-banner ca-warn", text: state.albumError }) : null,
-          !state.albumLoading && !state.albumError ? renderAlbumGallery(a, files) : null,
-        ) : null,
       );
-    }, {
-      empty: "暂无相册：活动相册会随活动自动创建，也可以点击「新建相册」创建独立相册",
-      action: canCreate ? btn("新建相册", () => void run(createAlbum), { primary: true }) : null,
     });
-    return h("div", {}, albumSection, renderMemory());
+    return h("div", {},
+      h("div", { class: "ca-gallery-head" },
+        h("div", {},
+          h("h2", { class: "ca-gallery-title-big", text: "班级画廊" }),
+          h("div", { class: "ca-sub", text: albums.length ? `${albums.length} 个相册 · 点击封面进入` : "还没有相册" }),
+        ),
+        h("div", { class: "ca-actions" },
+          canCreate ? btn("新建相册", () => void run(createAlbum), { primary: true }) : null,
+        ),
+      ),
+      albums.length
+        ? h("div", { class: "ca-gallery-grid" }, cards)
+        : h("div", { class: "ca-empty", text: "暂无相册：活动相册会随活动自动创建，也可以点击「新建相册」创建独立相册" }),
+      renderMemory(),
+    );
   };
 
   const downloadAlbumFile = async (activity, entry) => {
@@ -5951,6 +6093,24 @@ export default async function activate(ctx) {
     rootEl.append(h("div", { class: "ca-root" }, content, renderPickerOverlay(), renderAlbumPreviewOverlay(), renderResourcePreviewOverlay(), renderApprovalModal()));
   };
 
+  const onGlobalKeyDown = (ev) => {
+    if (ev.key === "Escape") {
+      if (state.albumPreview) { state.albumPreview = null; state.albumZoom = false; render(); return; }
+      if (state.preview) { state.preview = null; render(); return; }
+      if (state.picker) { state.picker = null; render(); return; }
+    }
+    if (state.albumPreview && (ev.key === "ArrowLeft" || ev.key === "ArrowRight")) {
+      const photos = state.albumPhotos || [];
+      const idx = photos.findIndex((p) => p.name === state.albumPreview.name);
+      if (idx < 0 || photos.length < 2) return;
+      const ni = (idx + (ev.key === "ArrowRight" ? 1 : -1) + photos.length) % photos.length;
+      state.albumPreview = { ...state.albumPreview, name: photos[ni].name };
+      state.albumZoom = false;
+      render();
+    }
+  };
+  if (typeof document !== "undefined" && typeof document.addEventListener === "function") document.addEventListener("keydown", onGlobalKeyDown);
+
   const onTabReady = (root) => {
     rootEl = root;
     loadBinding();
@@ -6041,6 +6201,7 @@ export default async function activate(ctx) {
       try { calendarDispose?.(); } catch { /* ignore */ }
       calendarDispose = null;
       calendarListeners.clear();
+      if (typeof document !== "undefined" && typeof document.removeEventListener === "function") document.removeEventListener("keydown", onGlobalKeyDown);
       rootEl = null;
     },
   };
