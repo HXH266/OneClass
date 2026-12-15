@@ -1,7 +1,7 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "OneClass",
-  version: "0.4.11",
+  version: "0.4.12",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
@@ -693,6 +693,11 @@ const CSS = `
 [data-plg="onethu.class-affairs"] .ca-lightbox-foot { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
 [data-plg="onethu.class-affairs"] .ca-lightbox-close-foot { background: rgba(255,255,255,.14) !important; border-color: rgba(255,255,255,.25) !important; color: #fff !important; }
 [data-plg="onethu.class-affairs"] .ca-lightbox-close-foot:hover { background: rgba(255,255,255,.24) !important; }
+
+[data-plg="onethu.class-affairs"] .ca-lightbox .ca-lightbox-close-btn { background: rgba(255,255,255,.22) !important; border-color: rgba(255,255,255,.4) !important; color: #fff !important; font-size: 13px !important; padding: 6px 12px !important; }
+[data-plg="onethu.class-affairs"] .ca-lightbox .ca-lightbox-close-btn:hover { background: rgba(255,255,255,.36) !important; }
+[data-plg="onethu.class-affairs"] .ca-lightbox-head { min-height: 46px; align-items: center; }
+[data-plg="onethu.class-affairs"] .ca-lightbox-foot { padding: 10px 12px; }
 
 `;
 
@@ -5004,8 +5009,25 @@ export default async function activate(ctx) {
       touchX = null;
       if (Math.abs(dx) > 45) go(dx < 0 ? 1 : -1);
     };
+    // 宿主顶栏/底栏有独立层叠上下文，fixed 灯箱会被它们盖住：按宿主内容区计算安全边距，确保关闭按钮可见
+    let safeTop = 0;
+    let safeBottom = 0;
+    try {
+      const hostEl = rootEl && typeof rootEl.closest === "function" ? (rootEl.closest(".plg-tab-page") || rootEl) : null;
+      const r = hostEl && typeof hostEl.getBoundingClientRect === "function" ? hostEl.getBoundingClientRect() : null;
+      const vh = typeof window !== "undefined" ? (window.innerHeight || 0) : 0;
+      const vw = typeof window !== "undefined" ? (window.innerWidth || 0) : 0;
+      if (r && r.height > 100) {
+        safeTop = Math.max(0, Math.round(r.top) + 6);
+        if (vh) safeBottom = Math.max(0, Math.round(vh - r.bottom) + 6);
+      }
+      if (vw && vw <= 640) {
+        safeTop = Math.max(safeTop, 66);
+        safeBottom = Math.max(safeBottom, 112);
+      }
+    } catch { /* 使用默认铺满 */ }
     return h("div", { class: "ca-preview-backdrop ca-lightbox-backdrop", onclick: (ev) => { if (ev.target === ev.currentTarget) close(); } },
-      h("div", { class: "ca-preview-modal ca-lightbox" },
+      h("div", { class: "ca-preview-modal ca-lightbox", style: `padding-top:${safeTop}px;padding-bottom:${safeBottom}px` },
         h("div", { class: "ca-preview-head ca-lightbox-head" },
           h("div", { class: "ca-lightbox-titlewrap" },
             h("strong", { text: p.name, title: p.name }),
