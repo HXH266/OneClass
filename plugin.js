@@ -1,7 +1,7 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "班务",
-  version: "0.3.3",
+  version: "0.3.4",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
@@ -195,6 +195,44 @@ const CSS = `
 [data-plg="onethu.class-affairs"] .ca-exp-preview-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: 13px; }
 [data-plg="onethu.class-affairs"] .ca-exp-preview-text { max-height: 480px; }
 [data-plg="onethu.class-affairs"] .ca-exp-preview-img { max-width: 100%; max-height: 480px; border-radius: 8px; display: block; margin: 0 auto; }
+[data-plg="onethu.class-affairs"] .ca-tl { border: 1px solid var(--border-soft, #e5e7eb); border-radius: 14px; background: var(--surface, #fff); overflow: hidden; }
+[data-plg="onethu.class-affairs"] .ca-tl-allday { display: flex; border-bottom: 1px solid var(--border-soft, #e5e7eb); background: var(--surface-2, #f8fafc); }
+[data-plg="onethu.class-affairs"] .ca-tl-allday-label { width: 52px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--text-3, #6e7781); border-right: 1px solid var(--border-soft, #e5e7eb); }
+[data-plg="onethu.class-affairs"] .ca-tl-allday-cols { flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+[data-plg="onethu.class-affairs"] .ca-tl-allday-cell { min-height: 30px; padding: 4px; border-right: 1px solid var(--border-soft, #e5e7eb); display: flex; flex-direction: column; gap: 3px; }
+[data-plg="onethu.class-affairs"] .ca-tl-allday-cell:last-child { border-right: none; }
+[data-plg="onethu.class-affairs"] .ca-tl-allday-chip { appearance: none; border: none; border-left: 3px solid #7c3aed; background: rgba(124,58,237,.1); color: var(--text-1, #1f2328); border-radius: 5px; padding: 2px 5px; font-size: 11px; text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-plg="onethu.class-affairs"] .ca-tl-allday-chip.is-event { border-left-color: #1fa487; background: rgba(31,164,135,.1); }
+[data-plg="onethu.class-affairs"] .ca-tl-allday-chip.is-meeting { border-left-color: #d97706; background: rgba(217,119,6,.12); }
+[data-plg="onethu.class-affairs"] .ca-tl-scroll { overflow: auto; max-height: 720px; }
+[data-plg="onethu.class-affairs"] .ca-tl-inner { min-width: 680px; }
+[data-plg="onethu.class-affairs"] .ca-tl-dayhead { position: sticky; top: 0; z-index: 5; display: flex; background: var(--surface, #fff); border-bottom: 1px solid var(--border, #d0d7de); }
+[data-plg="onethu.class-affairs"] .ca-tl-gutter-head { width: 52px; flex: none; }
+[data-plg="onethu.class-affairs"] .ca-tl-day-strip { flex: 1; display: flex; min-width: 0; }
+[data-plg="onethu.class-affairs"] .ca-tl-day-cell { flex: 1; min-width: 0; text-align: center; padding: 8px 2px 6px; border-left: 1px solid var(--border-soft, #e5e7eb); font-size: 12px; font-weight: 600; color: var(--text-2, #57606a); font-variant-numeric: tabular-nums; }
+[data-plg="onethu.class-affairs"] .ca-tl-day-cell:first-child { border-left: none; }
+[data-plg="onethu.class-affairs"] .ca-tl-day-cell small { display: block; font-size: 10.5px; font-weight: 400; color: var(--text-3, #6e7781); }
+[data-plg="onethu.class-affairs"] .ca-tl-day-cell.is-today { color: var(--primary, #1f6feb); }
+[data-plg="onethu.class-affairs"] .ca-tl-day-cell.is-today small { color: var(--primary, #1f6feb); }
+[data-plg="onethu.class-affairs"] .ca-tl-main { display: flex; }
+[data-plg="onethu.class-affairs"] .ca-tl-gutter { width: 52px; flex: none; position: relative; height: 840px; }
+[data-plg="onethu.class-affairs"] .ca-tl-gutter-label { position: absolute; right: 6px; font-size: 10.5px; color: var(--text-3, #6e7781); font-variant-numeric: tabular-nums; }
+[data-plg="onethu.class-affairs"] .ca-tl-canvas { position: relative; flex: 1; height: 840px; min-width: 0; }
+[data-plg="onethu.class-affairs"] .ca-tl-col { position: absolute; top: 0; height: 100%; border-left: 1px solid var(--border-soft, #e5e7eb); }
+[data-plg="onethu.class-affairs"] .ca-tl-col:nth-of-type(1) { border-left: none; }
+[data-plg="onethu.class-affairs"] .ca-tl-col.is-today { background: rgba(31,111,235,.05); }
+[data-plg="onethu.class-affairs"] .ca-tl-line { position: absolute; left: 0; right: 0; border-top: 1px solid var(--border-soft, #eef1f5); }
+[data-plg="onethu.class-affairs"] .ca-tl-line.is-hour { border-top-color: var(--border, #e5e7eb); }
+[data-plg="onethu.class-affairs"] .ca-tl-now { position: absolute; z-index: 4; border-top: 2px solid var(--red, #e5484d); pointer-events: none; }
+[data-plg="onethu.class-affairs"] .ca-tl-now-dot { position: absolute; left: -4px; top: -5px; width: 8px; height: 8px; border-radius: 50%; background: var(--red, #e5484d); }
+[data-plg="onethu.class-affairs"] .ca-tl-block { position: absolute; z-index: 3; overflow: hidden; border-radius: 7px; padding: 4px 6px; background: #7c3aed; color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.16); cursor: pointer; transition: transform .12s ease, box-shadow .12s ease; }
+[data-plg="onethu.class-affairs"] .ca-tl-block:hover { transform: translateY(-1px); box-shadow: 0 3px 8px rgba(0,0,0,.2); }
+[data-plg="onethu.class-affairs"] .ca-tl-block.is-event { background: #1fa487; }
+[data-plg="onethu.class-affairs"] .ca-tl-block.is-meeting { background: #d97706; }
+[data-plg="onethu.class-affairs"] .ca-tl-block.is-compact { padding: 1px 5px; }
+[data-plg="onethu.class-affairs"] .ca-tl-block-title { font-size: 11.5px; font-weight: 700; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+[data-plg="onethu.class-affairs"] .ca-tl-block-sub { font-size: 10.5px; line-height: 1.35; margin-top: 2px; opacity: .92; }
+[data-plg="onethu.class-affairs"] .ca-tl-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--text-3, #6e7781); font-size: 13px; pointer-events: none; z-index: 2; }
 `;
 
 export default async function activate(ctx) {
@@ -2185,6 +2223,118 @@ export default async function activate(ctx) {
     for (const arr of map.values()) arr.sort((a, b) => String(a.start).localeCompare(String(b.start)));
     return map;
   };
+  const minutesToHm = (m) => `${pad(Math.floor(m / 60))}:${pad(Math.round(m % 60))}`;
+  const renderWeekTimeline = (items, weekDays, todayStr) => {
+    const AXIS_START = 8 * 60;
+    const AXIS_END = 24 * 60;
+    const AXIS_TOTAL = AXIS_END - AXIS_START;
+    const yPct = (min) => ((min - AXIS_START) / AXIS_TOTAL) * 100;
+    const byDay = groupItemsByDay(items);
+    const hasAllDay = items.some((it) => it.allDay);
+    const allDayRow = hasAllDay ? h("div", { class: "ca-tl-allday" },
+      h("div", { class: "ca-tl-allday-label", text: "全天" }),
+      h("div", { class: "ca-tl-allday-cols" }, weekDays.map((day) => {
+        const ymd = ymdOfDate(day);
+        const chips = (byDay.get(ymd) || []).filter((it) => it.allDay);
+        return h("div", { class: "ca-tl-allday-cell" }, chips.map((it) => h("button", {
+          class: `ca-tl-allday-chip is-${it.kind}`,
+          title: it.title,
+          onclick: (ev) => { ev?.stopPropagation?.(); openScheduleItem(it); },
+          text: it.kind === "meeting" ? `【班委会】${it.title}` : it.title,
+        })));
+      })),
+    ) : null;
+    const timedBlocks = [];
+    weekDays.forEach((day, dayIdx) => {
+      const dayStart = new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime();
+      const dayEnd = dayStart + 86400000;
+      const segs = [];
+      for (const it of items) {
+        if (it.allDay) continue;
+        const s = new Date(it.start).getTime();
+        if (!Number.isFinite(s)) continue;
+        const eRaw = it.end ? new Date(it.end).getTime() : NaN;
+        const e = Number.isFinite(eRaw) && eRaw > s ? eRaw : s + 45 * 60000;
+        if (e <= dayStart || s >= dayEnd) continue;
+        const cs = Math.max(s, dayStart), ce = Math.min(e, dayEnd);
+        let begin = (cs - dayStart) / 60000;
+        let end = (ce - dayStart) / 60000;
+        if (end <= begin) end = begin + 30;
+        if (end <= AXIS_START || begin >= AXIS_END) continue;
+        const b = Math.max(begin, AXIS_START);
+        const en = Math.min(end, AXIS_END);
+        segs.push({ it, begin: b, end: en, lane: 0, lanes: 1 });
+      }
+      segs.sort((a, b) => a.begin - b.begin || b.end - a.end);
+      const laneEnds = [];
+      for (const seg of segs) {
+        let lane = laneEnds.findIndex((t) => t <= seg.begin);
+        if (lane < 0) { lane = laneEnds.length; laneEnds.push(0); }
+        laneEnds[lane] = seg.end;
+        seg.lane = lane;
+      }
+      const lanes = Math.max(1, laneEnds.length);
+      for (const seg of segs) timedBlocks.push({ ...seg, dayIdx, lanes });
+    });
+    const dayHead = h("div", { class: "ca-tl-dayhead" },
+      h("div", { class: "ca-tl-gutter-head" }),
+      h("div", { class: "ca-tl-day-strip" }, weekDays.map((day, i) => {
+        const ymd = ymdOfDate(day);
+        return h("div", { class: `ca-tl-day-cell${ymd === todayStr ? " is-today" : ""}` },
+          h("span", { text: WEEKDAY_NAMES[i] }),
+          h("small", { text: `${day.getMonth() + 1}/${day.getDate()}` }),
+        );
+      })),
+    );
+    const hours = [];
+    for (let m = AXIS_START; m <= AXIS_END; m += 120) hours.push(m);
+    const halfHours = [];
+    for (let m = AXIS_START; m <= AXIS_END; m += 30) halfHours.push(m);
+    const now = new Date();
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+    const todayIdx = weekDays.findIndex((d) => ymdOfDate(d) === ymdOfDate(now));
+    const cols = weekDays.map((day, i) => {
+      const ymd = ymdOfDate(day);
+      return h("div", { class: `ca-tl-col${ymd === todayStr ? " is-today" : ""}`, style: `left:${(i * 100) / 7}%;width:${100 / 7}%` });
+    });
+    const lines = halfHours.map((m) => h("div", { class: `ca-tl-line${m % 60 === 0 ? " is-hour" : ""}`, style: `top:${yPct(m)}%` }));
+    const nowLine = todayIdx >= 0 && nowMin >= AXIS_START && nowMin <= AXIS_END
+      ? h("div", { class: "ca-tl-now", style: `left:${(todayIdx * 100) / 7}%;width:${100 / 7}%;top:${yPct(nowMin)}%` }, h("span", { class: "ca-tl-now-dot" }))
+      : null;
+    const blocks = timedBlocks.map((seg) => {
+      const dayW = 100 / 7;
+      const left = seg.dayIdx * dayW + seg.lane * (dayW / seg.lanes);
+      const width = dayW / seg.lanes;
+      const correct = Math.min(yPct(seg.end), 100);
+      const topPct = Math.min(yPct(seg.begin), 100);
+      const heightPct = Math.max(correct - topPct, 1.4);
+      const compact = heightPct < 4.2;
+      return h("div", {
+        class: `ca-tl-block is-${seg.it.kind}${compact ? " is-compact" : ""}`,
+        title: `${seg.it.title}（${minutesToHm(seg.begin)}–${minutesToHm(seg.end)}）${seg.it.location ? " @" + seg.it.location : ""}`,
+        style: `left:calc(${left}% + 2px);width:calc(${width}% - 4px);top:calc(${topPct}% + 1px);height:calc(${Math.max(heightPct - 0.3, 1.2)}% - 2px)`,
+        onclick: (ev) => { ev?.stopPropagation?.(); openScheduleItem(seg.it); },
+      },
+        h("div", { class: "ca-tl-block-title", text: seg.it.title }),
+        compact ? null : h("div", { class: "ca-tl-block-sub", text: `${minutesToHm(seg.begin)}–${minutesToHm(seg.end)}` }),
+      );
+    });
+    return h("div", { class: "ca-tl" },
+      allDayRow,
+      h("div", { class: "ca-tl-scroll" },
+        h("div", { class: "ca-tl-inner" },
+          dayHead,
+          h("div", { class: "ca-tl-main" },
+            h("div", { class: "ca-tl-gutter" }, hours.map((m) => h("div", { class: "ca-tl-gutter-label", style: `top:calc(${yPct(m)}% - 7px)`, text: minutesToHm(m) }))),
+            h("div", { class: "ca-tl-canvas" }, ...cols, ...lines, nowLine, ...blocks,
+              items.length === 0 ? h("div", { class: "ca-tl-empty", text: "本周暂无班级日程，点击「新建独立日程」或新建活动" }) : null,
+            ),
+          ),
+        ),
+      ),
+    );
+  };
+
   const renderCalendar = () => {
     if (!state.calendarView) state.calendarView = "week";
     if (!state.calendarAnchor) state.calendarAnchor = todayYmd();
@@ -2212,18 +2362,7 @@ export default async function activate(ctx) {
       const weekStart = mondayOfDate(anchorDate);
       const weekDays = Array.from({ length: 7 }, (_, i) => addDaysDate(weekStart, i));
       rangeLabel = `${ymdOfDate(weekStart)} ~ ${ymdOfDate(addDaysDate(weekStart, 6))}`;
-      gridEl = h("div", { class: "ca-cal-scroll" },
-        h("div", { class: "ca-cal-week" }, weekDays.map((day, i) => {
-          const ymd = ymdOfDate(day);
-          const dayItems = byDay.get(ymd) || [];
-          return h("div", { class: `ca-cal-wday${ymd === todayStr ? " is-today" : ""}` },
-            h("div", { class: "ca-cal-wday-head", text: `${WEEKDAY_NAMES[i]} ${monthDay(day)}` }),
-            h("div", { class: "ca-cal-wday-body" },
-              dayItems.length ? dayItems.map((it) => scheduleItemEl(it, false)) : h("span", { class: "ca-cal-more", text: " " }),
-            ),
-          );
-        })),
-      );
+      gridEl = renderWeekTimeline(items, weekDays, todayStr);
     } else {
       const term = activeTerm;
       let startDate, totalWeeks;
