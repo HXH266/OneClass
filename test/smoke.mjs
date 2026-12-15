@@ -115,6 +115,7 @@ const ctx = {
         if (title.includes("新建日程")) return { title: "班级大会", date: "2026-12-26", start: "19:00", end: "21:00", allDay: "false", location: "大礼堂", category: "班会", audienceRoles: "", rrule: "", description: "说明" };
         if (title.includes("新建任务")) return { title: "新任务", due: "2026-12-28", assignees: "m1", status: "open", description: "" };
         if (title.includes("发布共同记忆")) return { title: "新记忆", date: "2026-12-15", tags: "mem", activityId: "", body: "记忆内容" };
+        if (title.includes("新建活动")) return { typeId: "theme-league-day", title: "主题团日测试", date: "2026-12-27", start: "14:00", end: "16:00", allDay: "false", location: "三教", status: "planned", audienceRoles: "", autoEvent: "true", memoryIds: "", resourceIds: "", summary: "团日活动" };
         return null;
       },
     },
@@ -157,11 +158,20 @@ assert.ok(calEvents.some((e) => e.title === "班级大会"), "calendar source sh
 assert.ok(calEvents.some((e) => e.title === "班委例会"), "audience-matched event should be visible to counselor");
 assert.ok(calEvents.some((e) => e.title === "主题团日"), "public event should be visible");
 
-await click("任务");
+// 活动：自动创建日程 + 自动创建相册文件夹
+await click("活动");
+assert.ok(root.textContent.includes("班委会"), "committee tab should be visible for counselor");
+await click("新建活动");
+assert.ok(writes.some((w) => w.startsWith("/activities/act-")), "activity should be written");
+assert.ok(writes.some((w) => /^\/calendar\/events\/evt-act-/.test(w)), "activity should auto-create calendar event");
+assert.ok(writes.some((w) => /^\/albums\/[^/]+\/album\.json$/.test(w)), "activity should auto-create album folder");
+assert.ok(root.textContent.includes("主题团日测试"), "new activity should render");
+
+await click("日程");
 await click("新建任务");
 assert.ok(writes.some((w) => w.startsWith("/tasks/task-")), "task should be written");
 
-await click("共同记忆");
+await click("相册");
 await click("发布记忆");
 assert.ok(writes.some((w) => w.startsWith("/memory/entries/mem-")), "memory should be written");
 
@@ -174,6 +184,7 @@ await commands.refresh();
 const calEventsMember = await calDef.getEvents({ startYmd: "2026-12-20", endYmd: "2026-12-31" });
 assert.ok(!calEventsMember.some((e) => e.title === "班委例会"), "targeted event should hide for member role");
 assert.ok(calEventsMember.some((e) => e.title === "主题团日"), "public event should still show for member role");
+assert.ok(!root.textContent.includes("班委会"), "committee tab should be hidden for member role");
 
 dispose.dispose?.();
 console.log("class-affairs smoke OK:", writes.length, "writes,", calEvents.length, "calendar events");
