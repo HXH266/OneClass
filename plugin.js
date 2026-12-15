@@ -1,7 +1,7 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "班务",
-  version: "0.3.5",
+  version: "0.3.6",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
@@ -43,6 +43,21 @@ const DEFAULT_ACTIVITY_TEMPLATES = [
   { id: "class-activity", label: "班级团建 / 文体活动", category: "班级活动", defaultStart: "14:00", defaultEnd: "17:00", audienceRoles: "", description: "班级团建、出游、聚餐、文体比赛等。" },
   { id: "other", label: "其他活动", category: "其他", description: "" },
 ];
+
+const CAP_LABELS = {
+  "announcement.publish": "发布公告",
+  "calendar.manage": "管理日程",
+  "task.manage": "管理任务",
+  "duty.manage": "管理值班",
+  "resource.manage": "管理资料库",
+  "memory.publish": "发布共同记忆",
+  "activity.manage": "管理活动",
+  "meeting.manage": "管理班委会",
+  "survey.manage": "管理问卷",
+  "member.manage": "管理成员",
+  "role.manage": "管理角色",
+  "class.manage": "编辑班级信息",
+};
 
 const WORKSPACE_DIRS = [
   "meta", "meta/members", "announcements",
@@ -233,6 +248,64 @@ const CSS = `
 [data-plg="onethu.class-affairs"] .ca-tl-block-title { font-size: 11.5px; font-weight: 700; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 [data-plg="onethu.class-affairs"] .ca-tl-block-sub { font-size: 10.5px; line-height: 1.35; margin-top: 2px; opacity: .92; }
 [data-plg="onethu.class-affairs"] .ca-tl-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--text-3, #6e7781); font-size: 13px; pointer-events: none; z-index: 2; }
+[data-plg="onethu.class-affairs"] .ca-roles-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+[data-plg="onethu.class-affairs"] .ca-roles-title { font-size: 18px; font-weight: 700; }
+[data-plg="onethu.class-affairs"] .ca-avatar { border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; flex: none; }
+[data-plg="onethu.class-affairs"] .ca-identity-card { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; border: 1px solid var(--border-soft, #e5e7eb); border-radius: 14px; background: var(--surface, #fff); margin-bottom: 14px; flex-wrap: wrap; }
+[data-plg="onethu.class-affairs"] .ca-identity-main { flex: 1; min-width: 220px; }
+[data-plg="onethu.class-affairs"] .ca-identity-name { font-size: 17px; font-weight: 700; }
+[data-plg="onethu.class-affairs"] .ca-identity-actions { display: flex; gap: 6px; align-items: center; padding-top: 4px; }
+[data-plg="onethu.class-affairs"] .ca-role-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 5px; }
+[data-plg="onethu.class-affairs"] .ca-role-tag { display: inline-block; font-size: 11px; line-height: 1.6; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border, #d0d7de); color: var(--text-2, #57606a); background: var(--surface-2, #f6f8fa); white-space: nowrap; }
+[data-plg="onethu.class-affairs"] .ca-role-tag.role-counselor { border-color: #7c3aed; color: #6d28d9; background: rgba(124,58,237,.1); }
+[data-plg="onethu.class-affairs"] .ca-role-tag.role-classLeader { border-color: #1f6feb; color: #1d4ed8; background: rgba(31,111,235,.1); }
+[data-plg="onethu.class-affairs"] .ca-role-tag.role-committee { border-color: #0d9488; color: #0f766e; background: rgba(13,148,136,.1); }
+[data-plg="onethu.class-affairs"] .ca-role-tag.role-member { border-color: var(--border, #d0d7de); color: var(--text-2, #57606a); background: var(--surface-2, #f6f8fa); }
+[data-plg="onethu.class-affairs"] .ca-idline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; font-size: 12px; }
+[data-plg="onethu.class-affairs"] .ca-idline code { font-family: var(--font-mono, monospace); word-break: break-all; }
+[data-plg="onethu.class-affairs"] .ca-details { margin-top: 6px; font-size: 12.5px; }
+[data-plg="onethu.class-affairs"] .ca-details summary { cursor: pointer; color: var(--primary, #1f6feb); user-select: none; }
+[data-plg="onethu.class-affairs"] .ca-cap-grid { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 5px; }
+[data-plg="onethu.class-affairs"] .ca-guide-list { margin: 6px 0 0; padding-left: 18px; color: var(--text-2, #57606a); line-height: 1.6; }
+[data-plg="onethu.class-affairs"] .ca-roles-layout { display: flex; gap: 14px; align-items: flex-start; }
+[data-plg="onethu.class-affairs"] .ca-roles-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+[data-plg="onethu.class-affairs"] .ca-roles-side { width: 300px; flex: none; display: flex; flex-direction: column; gap: 10px; }
+[data-plg="onethu.class-affairs"] .ca-side-card { border: 1px solid var(--border-soft, #e5e7eb); border-radius: 12px; background: var(--surface, #fff); padding: 12px; }
+[data-plg="onethu.class-affairs"] .ca-side-card h3 { margin: 0 0 8px; font-size: 14px; font-weight: 650; }
+[data-plg="onethu.class-affairs"] .ca-groupid { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+[data-plg="onethu.class-affairs"] .ca-groupid strong { font-family: var(--font-mono, monospace); font-size: 16px; }
+[data-plg="onethu.class-affairs"] .ca-role-card { border-top: 1px solid var(--border-soft, #eef1f5); padding: 8px 0; }
+[data-plg="onethu.class-affairs"] .ca-role-card:first-of-type { border-top: none; padding-top: 0; }
+[data-plg="onethu.class-affairs"] .ca-role-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+[data-plg="onethu.class-affairs"] .ca-matrix-wrap { overflow-x: auto; margin-top: 6px; }
+[data-plg="onethu.class-affairs"] .ca-matrix { border-collapse: collapse; width: 100%; font-size: 11.5px; }
+[data-plg="onethu.class-affairs"] .ca-matrix th, [data-plg="onethu.class-affairs"] .ca-matrix td { border: 1px solid var(--border-soft, #e5e7eb); padding: 4px 5px; text-align: left; white-space: nowrap; }
+[data-plg="onethu.class-affairs"] .ca-matrix th { background: var(--surface-2, #f6f8fa); font-weight: 600; }
+[data-plg="onethu.class-affairs"] .ca-matrix-cell { text-align: center; }
+[data-plg="onethu.class-affairs"] .ca-member-toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+[data-plg="onethu.class-affairs"] .ca-inp { border: 1px solid var(--border, #d0d7de); border-radius: 8px; padding: 6px 10px; font-size: 12.5px; background: var(--surface, #fff); color: var(--text-1, #1f2328); min-width: 200px; }
+[data-plg="onethu.class-affairs"] .ca-filter-chips { display: flex; gap: 5px; flex-wrap: wrap; }
+[data-plg="onethu.class-affairs"] .ca-filter-chip { appearance: none; border: 1px solid var(--border, #d0d7de); background: var(--surface, #fff); color: var(--text-2, #57606a); border-radius: 999px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
+[data-plg="onethu.class-affairs"] .ca-filter-chip:hover { background: var(--hover, rgba(127,127,127,.1)); }
+[data-plg="onethu.class-affairs"] .ca-filter-chip.is-active { background: var(--primary, #1f6feb); border-color: var(--primary, #1f6feb); color: var(--on-primary, #fff); }
+[data-plg="onethu.class-affairs"] .ca-member-table { border: 1px solid var(--border-soft, #e5e7eb); border-radius: 12px; background: var(--surface, #fff); overflow: hidden; }
+[data-plg="onethu.class-affairs"] .ca-member-row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--border-soft, #eef1f5); font-size: 13px; }
+[data-plg="onethu.class-affairs"] .ca-member-row:last-child { border-bottom: none; }
+[data-plg="onethu.class-affairs"] .ca-member-thead { background: var(--surface-2, #f6f8fa); color: var(--text-2, #57606a); font-size: 12px; font-weight: 600; }
+[data-plg="onethu.class-affairs"] .ca-m-col-name { flex: 1.2; min-width: 140px; display: flex; align-items: center; gap: 8px; overflow: hidden; }
+[data-plg="onethu.class-affairs"] .ca-member-namewrap { display: flex; flex-direction: column; min-width: 0; }
+[data-plg="onethu.class-affairs"] .ca-member-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-plg="onethu.class-affairs"] .ca-member-sub { font-size: 10.5px; color: var(--text-3, #6e7781); font-family: var(--font-mono, monospace); }
+[data-plg="onethu.class-affairs"] .ca-m-col-roles { flex: 1; min-width: 110px; display: flex; gap: 4px; flex-wrap: wrap; }
+[data-plg="onethu.class-affairs"] .ca-m-col-acc { flex: 1.3; min-width: 150px; display: flex; align-items: center; gap: 5px; overflow: hidden; }
+[data-plg="onethu.class-affairs"] .ca-acc-text { font-family: var(--font-mono, monospace); font-size: 11.5px; color: var(--text-2, #57606a); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+[data-plg="onethu.class-affairs"] .ca-m-col-ops { width: 64px; flex: none; display: flex; justify-content: flex-end; }
+@media (max-width: 860px) {
+  [data-plg="onethu.class-affairs"] .ca-roles-layout { flex-direction: column; }
+  [data-plg="onethu.class-affairs"] .ca-roles-side { width: 100%; }
+  [data-plg="onethu.class-affairs"] .ca-m-col-acc { display: none; }
+  [data-plg="onethu.class-affairs"] .ca-member-thead .ca-m-col-acc { display: none; }
+}
 `;
 
 export default async function activate(ctx) {
@@ -293,6 +366,8 @@ export default async function activate(ctx) {
     calendarView: "week",
     calendarAnchor: "",
     calendarTermIdx: 0,
+    memberSearch: "",
+    memberRoleFilter: "all",
   };
 
   const safeGet = (key, fallback = null) => {
@@ -1892,6 +1967,27 @@ export default async function activate(ctx) {
     await reload();
   };
 
+  const editSelfProfile = async () => {
+    const me = state.data?.me;
+    const member = me?.registered ? state.data.members.find((m) => m.id === me.memberId) : null;
+    if (!member) throw new Error("当前账号尚未登记为班级成员");
+    const f = await askForm("编辑我的资料", [
+      { key: "displayName", label: "显示名", required: true, default: member.displayName || "" },
+    ]);
+    if (!f) return;
+    const obj = {
+      id: member.id,
+      displayName: String(f.displayName || "").trim() || member.displayName,
+      accountId: member.accountId || "", roles: member.roles || [],
+      publicFields: member.publicFields || {}, joinedAt: member.joinedAt || new Date().toISOString(),
+    };
+    if (member.accountIds) obj.accountIds = member.accountIds;
+    if (!(await ensureNoConflict(`meta/members/${member.file}`, member))) return;
+    await writeRecord("meta/members", member.file, JSON.stringify(obj, null, 2));
+    state.notice = "我的资料已更新";
+    await reload();
+  };
+
   /* ═════════ 渲染 ═════════ */
   const btn = (label, onclick, opts = {}) => h("button", {
     class: `ca-btn${opts.primary ? " ca-primary" : ""}${opts.small ? " ca-small" : ""}${opts.danger ? " ca-danger" : ""}`,
@@ -2817,30 +2913,164 @@ export default async function activate(ctx) {
   const renderRoles = () => {
     const d = state.data;
     const roleDefs = d.roles || DEFAULT_ROLES;
-    const roleList = Object.entries(roleDefs).map(([k, v]) => h("span", { class: "ca-tag", text: `${k} = ${v.label}` }));
-    return h("div", {},
-      h("div", { class: "ca-banner" },
-        h("div", { text: `我的身份：${d.me?.displayName || d.me?.memberId || "未登记"}（${(d.me?.roleLabels || []).join(" / ") || "成员"}）` }),
-        h("div", { text: `我的权限：${(d.me?.capabilities || []).join(", ") || "只读"}` }),
+    const roleKeys = Object.keys(roleDefs);
+    const me = d.me || {};
+    const selfMember = me.registered ? d.members.find((m) => m.id === me.memberId) : null;
+    const canManage = can("role.manage") || can("member.manage");
+    const avatarOf = (name, size = 38) => {
+      const text = String(name || "?").trim().slice(0, 1) || "?";
+      let hsh = 0; for (let i = 0; i < String(name || "").length; i++) hsh = (hsh * 31 + String(name).charCodeAt(i)) >>> 0;
+      const hue = hsh % 360;
+      return h("span", { class: "ca-avatar", style: `width:${size}px;height:${size}px;font-size:${Math.round(size * 0.42)}px;background:hsl(${hue} 55% 52%)`, text });
+    };
+    const roleBadge = (r) => h("span", { class: `ca-role-tag role-${r}`, text: roleDefs[r]?.label || r });
+    const counts = Object.fromEntries(roleKeys.map((k) => [k, d.members.filter((m) => (m.roles || []).includes(k)).length]));
+    const filter = state.memberRoleFilter || "all";
+    const query = String(state.memberSearch || "").trim().toLowerCase();
+    const filtered = d.members.filter((m) => {
+      if (filter !== "all" && !(m.roles || []).includes(filter)) return false;
+      if (!query) return true;
+      return [m.displayName, m.id, m.accountId].some((x) => String(x || "").toLowerCase().includes(query));
+    });
+    const caps = [...new Set(roleKeys.flatMap((k) => roleDefs[k].capabilities || []))];
+    const capText = (c) => CAP_LABELS[c] || c;
+    const myCaps = me.capabilities || [];
+
+    const header = h("div", { class: "ca-roles-head" },
+      h("div", {},
+        h("div", { class: "ca-roles-title", text: "成员与角色" }),
+        h("div", { class: "ca-sub", text: `共 ${d.members.length} 名登记成员 · 云盘群组 ${binding?.groupId ? `ID ${binding.groupId}` : "未设置"}` }),
       ),
-      idBox(),
+      h("div", { class: "ca-actions" },
+        canManage ? btn("登记成员", () => void run(() => editMember(null)), { primary: true }) : null,
+        can("member.manage") ? btn("添加群组成员", () => void run(addMembers)) : null,
+      ),
+    );
+    const identityCard = h("section", { class: "ca-identity-card" },
+      avatarOf(me.displayName || d.accountName || "我", 52),
+      h("div", { class: "ca-identity-main" },
+        h("div", { class: "ca-identity-name", text: me.registered ? (me.displayName || me.memberId || "当前成员") : (me.displayName || d.accountName || "未登记成员") }),
+        h("div", { class: "ca-role-row" },
+          me.registered && (me.roles || []).length
+            ? me.roles.map(roleBadge)
+            : h("span", { class: "ca-role-tag role-member", text: "未登记成员" }),
+          myCaps.length ? h("span", { class: "ca-tag", text: `${myCaps.length} 项管理能力` }) : h("span", { class: "ca-tag", text: "只读" }),
+        ),
+        h("details", { class: "ca-details" },
+          h("summary", { text: "查看我的权限" }),
+          myCaps.length
+            ? h("div", { class: "ca-cap-grid" }, myCaps.map((c) => h("span", { class: "ca-tag ca-pin", text: capText(c) })))
+            : h("div", { class: "ca-sub", text: "当前角色为只读，无管理能力。" }),
+        ),
+        h("div", { class: "ca-idline" },
+          h("span", { class: "ca-sub", text: "我的云盘账号标识：" }),
+          h("code", { text: state.account?.email || "（尚未获取，需先在 OneTHU 配置云盘 Token）" }),
+          state.account?.email ? btn("复制", () => void copyText(state.account.email), { small: true }) : null,
+        ),
+      ),
+      selfMember ? h("div", { class: "ca-identity-actions" }, btn("编辑我的资料", () => void run(editSelfProfile), { small: true })) : null,
+    );
+
+    const groupCard = h("section", { class: "ca-side-card" },
+      h("h3", { text: "群组与邀请" }),
+      h("div", { class: "ca-groupid" },
+        h("span", { class: "ca-sub", text: "云盘群组 ID" }),
+        h("strong", { text: binding?.groupId ? String(binding.groupId) : "未设置" }),
+        binding?.groupId ? btn("复制", () => void copyText(String(binding.groupId)), { small: true }) : null,
+      ),
       h("div", { class: "ca-row" },
-        binding?.groupId ? h("span", { class: "ca-sub", text: `当前群组 ID：${binding.groupId}` }) : h("span", { class: "ca-sub", text: "尚未设置群组 ID（不能批量加成员）" }),
         btn("设置群组 ID", () => void run(setGroupId), { small: true }),
         can("member.manage") ? btn("添加群组成员", () => void run(addMembers), { small: true, primary: true }) : null,
       ),
-      h("div", { class: "ca-sub", text: "说明：学生先在「班级」插件设置页复制自己的「云盘账号标识 (@auth.local)」，发给班委后由班委添加进群组；随后学生重新打开插件即可看到班级资料库。" }),
-      h("div", { class: "ca-row" }, roleList),
-      section("成员与角色", d.members, (m) => h("article", { class: "ca-card" },
-        h("div", { class: "ca-card-head" },
-          h("h3", { class: "ca-card-title", text: m.displayName || m.id }),
-          ...(m.roles || []).map((r) => h("span", { class: "ca-tag ca-pin", text: roleDefs[r]?.label || r })),
-          h("div", { class: "ca-card-actions" },
-            (can("role.manage") || can("member.manage")) ? btn("编辑", () => void run(() => editMember(m)), { small: true }) : null,
+      h("details", { class: "ca-details" },
+        h("summary", { text: "加入班级说明" }),
+        h("ol", { class: "ca-guide-list" },
+          h("li", { text: "同学在「班级」未绑定页复制自己的云盘账号标识（@auth.local）。" }),
+          h("li", { text: "把标识发给辅导员/班长。" }),
+          h("li", { text: "管理员点击「添加群组成员」，粘贴标识列表（每行一个或逗号分隔）。" }),
+          h("li", { text: "加入后同学刷新插件，在资料库列表选择班级资料库即可。" }),
+        ),
+      ),
+    );
+
+    const roleCards = h("section", { class: "ca-side-card" },
+      h("h3", { text: "角色说明" }),
+      roleKeys.map((k) => h("div", { class: "ca-role-card" },
+        h("div", { class: "ca-role-card-head" },
+          roleBadge(k),
+          h("span", { class: "ca-sub", text: `${counts[k] || 0} 人` }),
+        ),
+        (roleDefs[k].capabilities || []).length
+          ? h("div", { class: "ca-cap-grid" }, roleDefs[k].capabilities.map((c) => h("span", { class: "ca-tag", text: capText(c) })))
+          : h("div", { class: "ca-sub", text: "只读，无管理能力" }),
+      )),
+      caps.length ? h("details", { class: "ca-details" },
+        h("summary", { text: "权限矩阵（角色 × 能力）" }),
+        h("div", { class: "ca-matrix-wrap" },
+          h("table", { class: "ca-matrix" },
+            h("thead", {}, h("tr", {}, h("th", { text: "能力" }), roleKeys.map((k) => h("th", { text: roleDefs[k].label })))),
+            h("tbody", {}, caps.map((c) => h("tr", {},
+              h("td", { text: capText(c) }),
+              roleKeys.map((k) => h("td", { class: "ca-matrix-cell", text: (roleDefs[k].capabilities || []).includes(c) ? "✓" : "—" })),
+            ))),
           ),
         ),
-        h("div", { class: "ca-sub", text: `账号标识：${m.accountId || "（未填写）"} · 成员 ID：${m.id}` }),
-      ), { empty: "暂无登记成员", action: (can("role.manage") || can("member.manage")) ? btn("登记成员", () => void run(() => editMember(null)), { primary: true }) : null }),
+      ) : null,
+    );
+
+    const toolbar = h("div", { class: "ca-member-toolbar" },
+      h("input", {
+        class: "ca-inp", type: "search", placeholder: "搜索姓名 / 成员 ID / 账号标识（回车筛选）",
+        value: state.memberSearch || "",
+        onchange: (ev) => { state.memberSearch = String(ev.target.value || ""); render(); },
+      }),
+      h("div", { class: "ca-filter-chips" },
+        h("button", { class: `ca-filter-chip${filter === "all" ? " is-active" : ""}`, onclick: () => { state.memberRoleFilter = "all"; render(); }, text: `全部 ${d.members.length}` }),
+        ...roleKeys.map((k) => h("button", {
+          class: `ca-filter-chip${filter === k ? " is-active" : ""}`,
+          onclick: () => { state.memberRoleFilter = k; render(); },
+          text: `${roleDefs[k].label} ${counts[k] || 0}`,
+        })),
+      ),
+    );
+
+    const table = h("div", { class: "ca-member-table" },
+      h("div", { class: "ca-member-row ca-member-thead" },
+        h("span", { class: "ca-m-col-name", text: "成员" }),
+        h("span", { class: "ca-m-col-roles", text: "角色" }),
+        h("span", { class: "ca-m-col-acc", text: "云盘账号标识" }),
+        h("span", { class: "ca-m-col-ops", text: "操作" }),
+      ),
+      ...(filtered.length ? filtered.map((m) => h("div", { class: "ca-member-row" },
+        h("span", { class: "ca-m-col-name" },
+          avatarOf(m.displayName || m.id, 34),
+          h("span", { class: "ca-member-namewrap" },
+            h("span", { class: "ca-member-name", text: m.displayName || m.id }),
+            h("span", { class: "ca-member-sub", text: `ID：${m.id}` }),
+          ),
+        ),
+        h("span", { class: "ca-m-col-roles" }, (m.roles || []).length ? (m.roles || []).map(roleBadge) : h("span", { class: "ca-role-tag role-member", text: "同学" })),
+        h("span", { class: "ca-m-col-acc" },
+          h("code", { class: "ca-acc-text", title: m.accountId || "", text: m.accountId || "（未填写）" }),
+          m.accountId ? btn("复制", () => void copyText(m.accountId), { small: true }) : null,
+        ),
+        h("span", { class: "ca-m-col-ops" },
+          canManage ? btn("编辑", () => void run(() => editMember(m)), { small: true }) : null,
+        ),
+      )) : [h("div", { class: "ca-empty", text: d.members.length ? "没有符合筛选条件的成员" : "还没有登记成员，点击「登记成员」或「添加群组成员」开始" })]),
+    );
+
+    return h("div", { class: "ca-roles-page" },
+      header,
+      me.registered ? null : h("div", { class: "ca-banner ca-warn", text: "当前账号尚未登记为班级成员，请联系管理员登记或编辑你的云盘账号标识。" }),
+      identityCard,
+      h("div", { class: "ca-roles-layout" },
+        h("div", { class: "ca-roles-main" },
+          toolbar,
+          table,
+        ),
+        h("aside", { class: "ca-roles-side" }, groupCard, roleCards),
+      ),
     );
   };
 
