@@ -1,7 +1,7 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "OneClass",
-  version: "0.4.4",
+  version: "0.4.5",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
@@ -476,6 +476,14 @@ const CSS = `
 [data-plg="onethu.class-affairs"] .ca-join-person-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 [data-plg="onethu.class-affairs"] .ca-join-person-ok { font-size: 11.5px; color: #15803d; background: rgba(22,163,74,.12); border-radius: 999px; padding: 2px 8px; }
 [data-plg="onethu.class-affairs"] .ca-join-modal-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-top: 4px; }
+
+[data-plg="onethu.class-affairs"] .ca-join-scan { display: flex; flex-direction: column; gap: 8px; }
+[data-plg="onethu.class-affairs"] .ca-join-scan-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+[data-plg="onethu.class-affairs"] .ca-scan-box { position: relative; display: flex; flex-direction: column; gap: 8px; align-items: center; background: #0b0b0c; border-radius: 14px; padding: 10px; overflow: hidden; }
+[data-plg="onethu.class-affairs"] .ca-scan-video { width: 100%; max-height: 340px; border-radius: 10px; object-fit: cover; background: #000; display: block; }
+[data-plg="onethu.class-affairs"] .ca-scan-frame { position: absolute; top: 50%; left: 50%; width: 190px; height: 190px; transform: translate(-50%, -58%); border: 2.5px solid rgba(255,255,255,.9); border-radius: 16px; box-shadow: 0 0 0 999px rgba(0,0,0,.28); pointer-events: none; }
+[data-plg="onethu.class-affairs"] .ca-scan-hint { position: relative; z-index: 1; color: #fff; font-size: 12.5px; text-shadow: 0 1px 3px rgba(0,0,0,.5); }
+[data-plg="onethu.class-affairs"] .ca-scan-box .ca-btn { position: relative; z-index: 1; }
 
 `;
 
@@ -1453,17 +1461,7 @@ var qrcodegen_default = qrcodegen;
       const i = idx * 4;
       return 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
     };
-    for (const thresh of [128, 150, 100, 180]) {
-      let minX = w, minY = h, maxX = -1, maxY = -1;
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        if (lum(y * w + x) < thresh) {
-          if (x < minX) minX = x; if (x > maxX) maxX = x;
-          if (y < minY) minY = y; if (y > maxY) maxY = y;
-        }
-      }
-      if (maxX < minX || maxY < minY) continue;
-      const bw = maxX - minX + 1, bh = maxY - minY + 1;
-      if (bw < 33 || bh < 33) continue;
+    const sampleMatrix = (minX, minY, bw, bh, thresh) => {
       const matrix = Array.from({ length: SIZE }, () => Array(SIZE).fill(false));
       for (let my = 0; my < SIZE; my++) {
         for (let mx = 0; mx < SIZE; mx++) {
@@ -1477,7 +1475,115 @@ var qrcodegen_default = qrcodegen;
           matrix[my][mx] = (sum / Math.max(1, cnt)) < thresh;
         }
       }
-      try { return decodeMatrix(matrix); } catch { /* try next threshold */ }
+      return matrix;
+    };
+    for (const thresh of [128, 150, 100, 180]) {
+      let minX = w, minY = h, maxX = -1, maxY = -1;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        if (lum(y * w + x) < thresh) {
+          if (x < minX) minX = x; if (x > maxX) maxX = x;
+          if (y < minY) minY = y; if (y > maxY) maxY = y;
+        }
+      }
+      if (maxX < minX || maxY < minY) continue;
+      const bw = maxX - minX + 1, bh = maxY - minY + 1;
+      if (bw < 33 || bh < 33) continue;
+      try { return decodeMatrix(sampleMatrix(minX, minY, bw, bh, thresh)); } catch { /* 尝试下一个阈值/定位方式 */ }
+    }
+    // 取景/照片场景：通过三个定位角标定位二维码（支持旋转/背景杂物）
+    for (const thresh of [128, 150, 100, 180]) {
+      const dark = (x, y) => x >= 0 && y >= 0 && x < w && y < h && lum(y * w + x) < thresh;
+      const run = (x, y, dx, dy, wantDark) => {
+        let n = 0, cx = x, cy = y;
+        while (cx >= 0 && cy >= 0 && cx < w && cy < h && dark(cx, cy) === wantDark) { n++; cx += dx; cy += dy; }
+        return n;
+      };
+      const clusters = [];
+      const addCandidate = (cx, cy, unit) => {
+        for (const c of clusters) {
+          if (Math.abs(c.x - cx) < Math.max(6, unit * 2) && Math.abs(c.y - cy) < Math.max(6, unit * 2)) {
+            c.x = (c.x * c.n + cx) / (c.n + 1);
+            c.y = (c.y * c.n + cy) / (c.n + 1);
+            c.unit = (c.unit * c.n + unit) / (c.n + 1);
+            c.n++;
+            return;
+          }
+        }
+        clusters.push({ x: cx, y: cy, unit, n: 1 });
+      };
+      const checkVertical = (x, y) => {
+        if (!dark(x, y)) return null;
+        const upD = run(x, y, 0, -1, true);
+        const dnD = run(x, y + 1, 0, 1, true);
+        const center = upD + dnD;
+        const upW = run(x, y - upD, 0, -1, false);
+        const dnW = run(x, y + dnD + 1, 0, 1, false);
+        const upO = run(x, y - upD - upW, 0, -1, true);
+        const dnO = run(x, y + dnD + 1 + dnW, 0, 1, true);
+        const total = upO + upW + center + dnW + dnO;
+        const u = total / 7;
+        if (total < 7 || u < 1) return null;
+        const arr = [upO, upW, center, dnW, dnO];
+        const exp = [u, u, 3 * u, u, u];
+        for (let ii = 0; ii < 5; ii++) if (Math.abs(arr[ii] - exp[ii]) > exp[ii] * 0.8) return null;
+        return { y: y + (dnD - upD) / 2, unit: u };
+      };
+      const stepY = Math.max(1, Math.floor(h / 480));
+      for (let y = 0; y < h; y += stepY) {
+        const runs = [];
+        let x = 0;
+        while (x < w) {
+          const isDark = dark(x, y);
+          const st = x;
+          while (x < w && dark(x, y) === isDark) x++;
+          runs.push({ isDark, start: st, len: x - st });
+        }
+        for (let ri = 4; ri < runs.length; ri++) {
+          const seg = [runs[ri - 4], runs[ri - 3], runs[ri - 2], runs[ri - 1], runs[ri]];
+          if (!(seg[0].isDark && !seg[1].isDark && seg[2].isDark && !seg[3].isDark && seg[4].isDark)) continue;
+          const total = seg.reduce((a, b) => a + b.len, 0);
+          const u = total / 7;
+          if (u < 1) continue;
+          const exp = [u, u, 3 * u, u, u];
+          let ok = true;
+          for (let k = 0; k < 5; k++) if (Math.abs(seg[k].len - exp[k]) > exp[k] * 0.8) { ok = false; break; }
+          if (!ok) continue;
+          const cx = seg[2].start + seg[2].len / 2;
+          const v = checkVertical(Math.round(cx), y);
+          if (v && Math.abs(v.unit - u) <= Math.max(1.5, u * 0.5)) addCandidate(cx, v.y, (u + v.unit) / 2);
+        }
+      }
+      const cands = clusters.filter((c) => c.n >= 1).sort((a, b) => b.n - a.n).slice(0, 14);
+      if (cands.length < 3) continue;
+      for (let i = 0; i < cands.length; i++) for (let j = i + 1; j < cands.length; j++) for (let k = j + 1; k < cands.length; k++) {
+        const tri = [cands[i], cands[j], cands[k]];
+        const d2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
+        const pairs = [[0, 1, 2], [0, 2, 1], [1, 2, 0]].map(([a, b, c]) => ({ a, b, c, len: d2(tri[a], tri[b]) }));
+        pairs.sort((x, y) => y.len - x.len);
+        const { a, b, c } = pairs[0]; // c = 直角顶点（TL）；a,b 为 TR/BL 待定
+        const tl = tri[c];
+        let p1 = tri[a], p2 = tri[b];
+        const side1 = Math.sqrt(d2(p1, tl)), side2 = Math.sqrt(d2(p2, tl));
+        if (side1 < 15 || side2 < 15) continue;
+        if (Math.abs(side1 - side2) > Math.max(side1, side2) * 0.35) continue;
+        if (Math.abs(Math.sqrt(pairs[0].len) - Math.SQRT2 * ((side1 + side2) / 2)) > ((side1 + side2) / 2) * 0.35) continue;
+        const cross = (p1.x - tl.x) * (p2.y - tl.y) - (p1.y - tl.y) * (p2.x - tl.x);
+        if (cross < 0) { const tmp = p1; p1 = p2; p2 = tmp; }
+        const tr = p1, bl = p2;
+        const dx = { x: (tr.x - tl.x) / (SIZE - 7), y: (tr.y - tl.y) / (SIZE - 7) };
+        const dy = { x: (bl.x - tl.x) / (SIZE - 7), y: (bl.y - tl.y) / (SIZE - 7) };
+        const matrix = Array.from({ length: SIZE }, () => Array(SIZE).fill(false));
+        for (let my = 0; my < SIZE; my++) for (let mx = 0; mx < SIZE; mx++) {
+          const px = Math.round(tl.x + (mx - 3) * dx.x + (my - 3) * dy.x);
+          const py = Math.round(tl.y + (mx - 3) * dx.y + (my - 3) * dy.y);
+          let sum = 0, cnt = 0;
+          for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+            if (px + ox >= 0 && py + oy >= 0 && px + ox < w && py + oy < h) { sum += lum((py + oy) * w + px + ox); cnt++; }
+          }
+          matrix[my][mx] = (sum / Math.max(1, cnt)) < thresh;
+        }
+        try { return decodeMatrix(matrix); } catch { /* 尝试下一组定位 */ }
+      }
     }
     throw new Error("未识别到 OneClass 二维码，请上传清晰的二维码图片或直接粘贴文字申请码");
   };
@@ -1509,6 +1615,8 @@ export default async function activate(ctx) {
 
   let rootEl = null;
   let unsubscribeTab = null;
+  let cameraStream = null;
+  let cameraTimer = null;
   let calendarDispose = null;
   let binding = null;
   let generation = 0;
@@ -1561,6 +1669,7 @@ export default async function activate(ctx) {
     approvalText: "",
     approvalParsed: [],
     approvalMsg: "",
+    cameraScan: false,
   };
 
   const safeGet = (key, fallback = null) => {
@@ -2930,6 +3039,7 @@ export default async function activate(ctx) {
         failed.push(`${it.displayName || it.accountId}: ${friendlyError(e)}`);
       }
     }
+    stopCameraScan();
     state.approvalParsed = [];
     state.approvalText = "";
     state.approvalOpen = false;
@@ -4633,9 +4743,57 @@ export default async function activate(ctx) {
       ),
     );
   };
+  const stopCameraScan = () => {
+    if (cameraTimer) { clearInterval(cameraTimer); cameraTimer = null; }
+    if (cameraStream) {
+      try { cameraStream.getTracks().forEach((tr) => tr.stop()); } catch { /* ignore */ }
+      cameraStream = null;
+    }
+    state.cameraScan = false;
+  };
+  const startCameraScan = async () => {
+    try {
+      if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) throw new Error("当前设备不支持摄像头扫码");
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+      cameraStream = stream;
+      state.cameraScan = true;
+      state.approvalMsg = "";
+      render();
+      setTimeout(() => {
+        const v = typeof document !== "undefined" ? document.getElementById("ca-scan-video") : null;
+        if (!v || !cameraStream) { stopCameraScan(); render(); return; }
+        try { v.srcObject = stream; v.muted = true; v.playsInline = true; void v.play(); } catch { /* ignore */ }
+        const canvas = document.createElement("canvas");
+        cameraTimer = setInterval(() => {
+          if (!state.cameraScan || !cameraStream) return;
+          try {
+            if (!v.videoWidth || !v.videoHeight) return;
+            const w = Math.min(640, v.videoWidth);
+            const h = Math.round(v.videoHeight * (w / v.videoWidth));
+            canvas.width = w; canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            if (!ctx) return;
+            ctx.drawImage(v, 0, 0, w, h);
+            const idata = ctx.getImageData(0, 0, w, h);
+            const text = OneClassQr.decodeImageData(idata);
+            stopCameraScan();
+            state.approvalText = (state.approvalText ? state.approvalText + "\n" : "") + text;
+            state.approvalParsed = parseJoinTokens(state.approvalText);
+            state.approvalMsg = "已从摄像头识别出申请码";
+            render();
+          } catch { /* 继续下一帧 */ }
+        }, 450);
+      }, 30);
+    } catch (e) {
+      stopCameraScan();
+      state.approvalMsg = `无法打开摄像头：${friendlyError(e)}；可使用「拍照识别」`;
+      render();
+    }
+  };
+
   const renderApprovalModal = () => {
     if (!state.approvalOpen) return null;
-    const close = () => { state.approvalOpen = false; render(); };
+    const close = () => { stopCameraScan(); state.approvalOpen = false; render(); };
     const validItems = (state.approvalParsed || []).filter((x) => x.ok);
     const handleFile = async (file) => {
       if (!file) return;
@@ -4663,15 +4821,30 @@ export default async function activate(ctx) {
           h("div", { class: "ca-join-step" }, h("span", { class: "ca-join-step-num", text: "1" }), h("span", { text: "同学：班级 → 加入班级 → 复制申请码 / 保存二维码" })),
           h("div", { class: "ca-join-step" }, h("span", { class: "ca-join-step-num", text: "2" }), h("span", { text: "班委：粘贴文字申请码，或上传 / 拖入二维码图片识别" })),
         ),
-        h("label", { class: "ca-join-drop",
-          ondragover: (ev) => ev.preventDefault(),
-          ondrop: (ev) => { ev.preventDefault(); const f = ev.dataTransfer?.files?.[0]; if (f) void handleFile(f); },
-        },
-          h("input", { type: "file", accept: "image/*", style: "display:none", onchange: (ev) => { const f = ev.target?.files?.[0]; ev.target.value = ""; if (f) void handleFile(f); } }),
-          h("div", { class: "ca-join-drop-icon", text: "▣" }),
-          h("div", {},
-            h("strong", { text: "上传或拖入二维码图片" }),
-            h("div", { class: "ca-sub", text: "支持截图、保存的二维码图片；也可以直接粘贴到下框" }),
+        state.cameraScan ? h("div", { class: "ca-scan-box" },
+          h("video", { id: "ca-scan-video", class: "ca-scan-video", autoplay: true, muted: true, playsinline: true }),
+          h("div", { class: "ca-scan-frame", "aria-hidden": "true" }),
+          h("div", { class: "ca-scan-hint", text: "把同学的二维码放入取景框内，自动识别" }),
+          h("div", { class: "ca-row", style: "justify-content:center" }, btn("取消扫码", () => { stopCameraScan(); state.approvalMsg = ""; render(); }, { small: true })),
+        ) : h("div", { class: "ca-join-scan" },
+          h("label", { class: "ca-join-drop",
+            ondragover: (ev) => ev.preventDefault(),
+            ondrop: (ev) => { ev.preventDefault(); const f = ev.dataTransfer?.files?.[0]; if (f) void handleFile(f); },
+          },
+            h("input", { type: "file", accept: "image/*", style: "display:none", onchange: (ev) => { const f = ev.target?.files?.[0]; ev.target.value = ""; if (f) void handleFile(f); } }),
+            h("div", { class: "ca-join-drop-icon", text: "▣" }),
+            h("div", {},
+              h("strong", { text: "上传或拖入二维码图片" }),
+              h("div", { class: "ca-sub", text: "支持截图、保存的二维码图片；也可以直接粘贴到下框" }),
+            ),
+          ),
+          h("div", { class: "ca-join-scan-actions" },
+            h("label", { class: "ca-btn ca-small", style: "cursor:pointer" }, "📷 拍照识别",
+              h("input", { type: "file", accept: "image/*", capture: "environment", style: "display:none", onchange: (ev) => { const f = ev.target?.files?.[0]; ev.target.value = ""; if (f) void handleFile(f); } }),
+            ),
+            (typeof navigator !== "undefined" && navigator.mediaDevices?.getUserMedia)
+              ? btn("打开摄像头扫码", () => void startCameraScan(), { small: true })
+              : null,
           ),
         ),
         h("textarea", {
