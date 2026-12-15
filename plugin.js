@@ -1,7 +1,7 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "班务",
-  version: "0.3.28",
+  version: "0.3.29",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
@@ -94,7 +94,9 @@ const CSS = `
 [data-plg="onethu.class-affairs"] .ca-btn.ca-primary { background: var(--primary, #1f6feb); border-color: var(--primary, #1f6feb); color: var(--on-primary, #fff); }
 [data-plg="onethu.class-affairs"] .ca-btn.ca-small { padding: 3px 8px; font-size: 12px; border-radius: 6px; }
 [data-plg="onethu.class-affairs"] .ca-btn.ca-danger { border-color: var(--red, #d1242f); color: var(--red, #b42318); }
-[data-plg="onethu.class-affairs"] .ca-nav { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 14px; padding: 6px; border: 1px solid var(--ca-card-border, var(--border-soft, #e5e7eb)); border-radius: 12px; background: var(--ca-card-bg, var(--surface, #fff)); box-shadow: var(--ca-card-shadow, none); }
+[data-plg="onethu.class-affairs"] .ca-nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 14px; padding: 6px; border: 1px solid var(--ca-card-border, var(--border-soft, #e5e7eb)); border-radius: 12px; background: var(--ca-card-bg, var(--surface, #fff)); box-shadow: var(--ca-card-shadow, none); }
+[data-plg="onethu.class-affairs"] .ca-nav-tabs { display: flex; gap: 4px; flex-wrap: wrap; flex: 1; min-width: 0; }
+[data-plg="onethu.class-affairs"] .ca-nav-tail { display: flex; align-items: center; gap: 6px; margin-left: auto; flex: none; }
 [data-plg="onethu.class-affairs"] .ca-nav-btn {
   appearance: none; border: 1px solid transparent; background: transparent; color: var(--text-1, #212120);
   border-radius: 8px; padding: 6px 13px; font-size: 13.5px; font-weight: 500; cursor: pointer;
@@ -2475,25 +2477,6 @@ export default async function activate(ctx) {
     );
   };
 
-  const renderHeader = () => {
-    const info = state.data?.classInfo;
-    const name = info?.name ? String(info.name) : "";
-    const term = info?.currentTermId ? `学期 ${info.currentTermId}` : "";
-    const repoName = binding?.repoName || state.repos.find((r) => r.id === binding?.repoId)?.name || "";
-    const me = state.data?.me;
-    const roleText = me ? `我：${me.displayName || me.memberId || state.data?.accountName || "当前账号"}（${(me.roleLabels || []).join(" / ") || "成员"}）` : "";
-    const metaParts = [name, term, binding ? `资料库：${repoName || binding.repoId}` : "", roleText].filter(Boolean);
-    return h("div", { class: "ca-head" },
-      h("div", {},
-        h("div", { class: "ca-title", text: "班级" }),
-      ),
-      h("div", { class: "ca-actions" },
-        binding ? btn(state.loading ? "同步中…" : "刷新", () => void loadData(), { disabled: state.loading }) : null,
-        binding ? btn("切换资料库", resetBinding) : btn(state.reposLoading ? "加载中…" : "刷新列表", () => void loadRepos(), { disabled: state.reposLoading }),
-      ),
-    );
-  };
-
   const idBox = () => {
     const acct = state.account;
     return h("div", { class: "ca-idbox" },
@@ -3796,11 +3779,14 @@ export default async function activate(ctx) {
       ["albums", "相册"], ["resources", "资料库"], ["roles", "成员与角色"],
     ];
     if (!tabs.some(([id]) => id === state.tab)) state.tab = "overview";
-    const nav = h("div", { class: "ca-nav" }, tabs.map(([id, label]) => h("button", {
-      class: `ca-nav-btn${state.tab === id ? " is-active" : ""}`,
-      onclick: () => setTab(id),
-      text: label,
-    })));
+    const nav = h("div", { class: "ca-nav" },
+      h("div", { class: "ca-nav-tabs" }, tabs.map(([id, label]) => h("button", {
+        class: `ca-nav-btn${state.tab === id ? " is-active" : ""}`,
+        onclick: () => setTab(id),
+        text: label,
+      }))),
+      binding ? h("div", { class: "ca-nav-tail" }, btn(state.loading ? "同步中…" : "刷新", () => void loadData(), { small: true, disabled: state.loading })) : null,
+    );
     let body;
     switch (state.tab) {
       case "announcements": body = renderAnnouncements(); break;
@@ -3826,7 +3812,7 @@ export default async function activate(ctx) {
     if (state.error) content.push(h("div", { class: "ca-banner ca-error", text: state.error }));
     if (state.notice) content.push(h("div", { class: "ca-banner ca-ok", text: state.notice }));
     content.push(binding ? renderMain() : renderSetup());
-    rootEl.append(h("div", { class: "ca-root" }, renderHeader(), content, renderPickerOverlay()));
+    rootEl.append(h("div", { class: "ca-root" }, content, renderPickerOverlay()));
   };
 
   const onTabReady = (root) => {
