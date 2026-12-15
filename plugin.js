@@ -1,7 +1,7 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "OneClass",
-  version: "0.4.2",
+  version: "0.4.3",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
@@ -1495,6 +1495,7 @@ export default async function activate(ctx) {
         if (v == null || v === false) continue;
         if (k === "class") el.className = v;
         else if (k === "text") el.textContent = v;
+        else if (k === "value" && (tag === "input" || tag === "textarea" || tag === "select")) { try { el.value = String(v); } catch { el.setAttribute("value", String(v)); } }
         else if (k.startsWith("on") && typeof v === "function") el.addEventListener(k.slice(2).toLowerCase(), v);
         else el.setAttribute(k, v === true ? "" : String(v));
       }
