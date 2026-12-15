@@ -1,7 +1,7 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "班务",
-  version: "0.3.8",
+  version: "0.3.9",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
@@ -267,6 +267,9 @@ const CSS = `
 [data-plg="onethu.class-affairs"] .ca-details summary { cursor: pointer; color: var(--primary, #1f6feb); user-select: none; }
 [data-plg="onethu.class-affairs"] .ca-cap-grid { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 5px; }
 [data-plg="onethu.class-affairs"] .ca-guide-list { margin: 6px 0 0; padding-left: 18px; color: var(--text-2, #57606a); line-height: 1.6; }
+[data-plg="onethu.class-affairs"] .ca-group-cols { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(260px, 1.2fr); gap: 16px; align-items: start; }
+[data-plg="onethu.class-affairs"] .ca-group-right h4 { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+[data-plg="onethu.class-affairs"] .ca-group-right .ca-guide-list { margin-top: 2px; }
 [data-plg="onethu.class-affairs"] .ca-roles-layout { display: flex; gap: 14px; align-items: flex-start; }
 [data-plg="onethu.class-affairs"] .ca-roles-stack { display: flex; flex-direction: column; gap: 10px; }
 [data-plg="onethu.class-affairs"] .ca-roles-bottom { display: flex; flex-direction: column; gap: 10px; }
@@ -306,6 +309,7 @@ const CSS = `
   [data-plg="onethu.class-affairs"] .ca-roles-layout { flex-direction: column; }
   [data-plg="onethu.class-affairs"] .ca-roles-side { width: 100%; position: static; max-height: none; overflow: visible; }
   [data-plg="onethu.class-affairs"] .ca-roles-bottom { grid-template-columns: 1fr; }
+  [data-plg="onethu.class-affairs"] .ca-group-cols { grid-template-columns: 1fr; }
   [data-plg="onethu.class-affairs"] .ca-m-col-acc { display: none; }
   [data-plg="onethu.class-affairs"] .ca-member-thead .ca-m-col-acc { display: none; }
 }
@@ -2935,6 +2939,7 @@ export default async function activate(ctx) {
       if (!query) return true;
       return [m.displayName, m.id, m.accountId].some((x) => String(x || "").toLowerCase().includes(query));
     });
+    const compactLayout = filtered.length <= 7;
     const caps = [...new Set(roleKeys.flatMap((k) => roleDefs[k].capabilities || []))];
     const capText = (c) => CAP_LABELS[c] || c;
     const myCaps = me.capabilities || [];
@@ -2974,26 +2979,39 @@ export default async function activate(ctx) {
       selfMember ? h("div", { class: "ca-identity-actions" }, btn("编辑我的资料", () => void run(editSelfProfile), { small: true })) : null,
     );
 
-    const groupCard = h("section", { class: "ca-side-card" },
+    const joinSteps = h("ol", { class: "ca-guide-list" },
+      h("li", { text: "同学在「班级」未绑定页复制自己的云盘账号标识（@auth.local）。" }),
+      h("li", { text: "把标识发给辅导员/班长。" }),
+      h("li", { text: "管理员点击「添加群组成员」，粘贴标识列表（每行一个或逗号分隔）。" }),
+      h("li", { text: "加入后同学刷新插件，在资料库列表选择班级资料库即可。" }),
+    );
+    const groupIdRow = h("div", { class: "ca-groupid" },
+      h("span", { class: "ca-sub", text: "云盘群组 ID" }),
+      h("strong", { text: binding?.groupId ? String(binding.groupId) : "未设置" }),
+      binding?.groupId ? btn("复制", () => void copyText(String(binding.groupId)), { small: true }) : null,
+    );
+    const groupButtons = h("div", { class: "ca-row" },
+      btn("设置群组 ID", () => void run(setGroupId), { small: true }),
+      can("member.manage") ? btn("添加群组成员", () => void run(addMembers), { small: true, primary: true }) : null,
+    );
+    const groupCard = h("section", { class: `ca-side-card${compactLayout ? " ca-group-wide" : ""}` },
       h("h3", { text: "群组与邀请" }),
-      h("div", { class: "ca-groupid" },
-        h("span", { class: "ca-sub", text: "云盘群组 ID" }),
-        h("strong", { text: binding?.groupId ? String(binding.groupId) : "未设置" }),
-        binding?.groupId ? btn("复制", () => void copyText(String(binding.groupId)), { small: true }) : null,
-      ),
-      h("div", { class: "ca-row" },
-        btn("设置群组 ID", () => void run(setGroupId), { small: true }),
-        can("member.manage") ? btn("添加群组成员", () => void run(addMembers), { small: true, primary: true }) : null,
-      ),
-      h("details", { class: "ca-details" },
-        h("summary", { text: "加入班级说明" }),
-        h("ol", { class: "ca-guide-list" },
-          h("li", { text: "同学在「班级」未绑定页复制自己的云盘账号标识（@auth.local）。" }),
-          h("li", { text: "把标识发给辅导员/班长。" }),
-          h("li", { text: "管理员点击「添加群组成员」，粘贴标识列表（每行一个或逗号分隔）。" }),
-          h("li", { text: "加入后同学刷新插件，在资料库列表选择班级资料库即可。" }),
-        ),
-      ),
+      compactLayout
+        ? h("div", { class: "ca-group-cols" },
+            h("div", { class: "ca-group-left" }, groupIdRow, groupButtons),
+            h("div", { class: "ca-group-right" },
+              h("h4", { text: "加入班级说明" }),
+              joinSteps,
+            ),
+          )
+        : h("div", {},
+            groupIdRow,
+            groupButtons,
+            h("details", { class: "ca-details" },
+              h("summary", { text: "加入班级说明" }),
+              joinSteps,
+            ),
+          ),
     );
 
     const roleCards = h("section", { class: "ca-side-card" },
@@ -3063,9 +3081,6 @@ export default async function activate(ctx) {
       )) : [h("div", { class: "ca-empty", text: d.members.length ? "没有符合筛选条件的成员" : "还没有登记成员，点击「登记成员」或「添加群组成员」开始" })]),
     );
 
-    // 自适应布局：成员少（或筛选后少）时单栏，成员表格全宽 + 侧栏卡片在下方两列并排，避免左右长短失衡；
-    // 成员多时两栏并排，右侧栏 sticky 独立滚动，避免随成员列表被拉长或滚动后看不见。
-    const compactLayout = filtered.length <= 7;
     const mainCol = h("div", { class: "ca-roles-main" }, toolbar, table);
     return h("div", { class: "ca-roles-page" },
       header,
