@@ -1,7 +1,7 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "OneClass",
-  version: "0.4.1",
+  version: "0.4.2",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
@@ -453,6 +453,29 @@ const CSS = `
   [data-plg="onethu.class-affairs"] .ca-join-panel { flex-direction: column; align-items: stretch; }
   [data-plg="onethu.class-affairs"] .ca-join-qr { align-self: center; }
 }
+
+[data-plg="onethu.class-affairs"] .ca-advanced-members { margin-top: 10px; padding: 8px 12px; border: 1px solid var(--ca-card-border, var(--border-soft)); border-radius: 10px; background: var(--ca-card-bg, #fff); }
+[data-plg="onethu.class-affairs"] .ca-modal-backdrop { position: fixed; inset: 0; z-index: 21500; background: rgba(16,16,15,.48); display: flex; align-items: center; justify-content: center; padding: 20px; }
+[data-plg="onethu.class-affairs"] .ca-join-modal { width: min(560px, 94vw); max-height: 90vh; overflow: auto; background: var(--surface, #fff); color: var(--text-1, #212120); border: 1px solid var(--border-soft, #e5e7eb); border-radius: 18px; box-shadow: 0 18px 50px rgba(0,0,0,.28); padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+[data-plg="onethu.class-affairs"] .ca-join-modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+[data-plg="onethu.class-affairs"] .ca-join-modal-title { font-size: 19px; font-weight: 750; margin-bottom: 3px; }
+[data-plg="onethu.class-affairs"] .ca-join-steps { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2, #f6f8fa); border: 1px solid var(--border-soft, #eef1f5); }
+[data-plg="onethu.class-affairs"] .ca-join-step { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-2, #50504b); }
+[data-plg="onethu.class-affairs"] .ca-join-step-num { display: inline-flex; width: 19px; height: 19px; border-radius: 50%; align-items: center; justify-content: center; background: var(--primary, #1f6feb); color: #fff; font-size: 11px; font-weight: 600; flex: none; }
+[data-plg="onethu.class-affairs"] .ca-join-drop { display: flex; align-items: center; gap: 12px; padding: 14px; border: 1.5px dashed var(--border, #d0d7de); border-radius: 12px; background: var(--surface-2, #fafafa); cursor: pointer; transition: border-color .12s ease, background .12s ease; }
+[data-plg="onethu.class-affairs"] .ca-join-drop:hover { border-color: var(--primary, #1f6feb); background: var(--hover, rgba(127,127,127,.05)); }
+[data-plg="onethu.class-affairs"] .ca-join-drop-icon { width: 38px; height: 38px; border-radius: 10px; background: var(--surface, #fff); border: 1px solid var(--border-soft, #e5e7eb); display: flex; align-items: center; justify-content: center; font-size: 18px; color: var(--text-2, #50504b); flex: none; }
+[data-plg="onethu.class-affairs"] .ca-join-drop strong { display: block; font-size: 13.5px; }
+[data-plg="onethu.class-affairs"] .ca-join-textarea { min-height: 86px; }
+[data-plg="onethu.class-affairs"] .ca-join-msg { color: var(--primary, #1f6feb); }
+[data-plg="onethu.class-affairs"] .ca-join-parsed { display: flex; flex-direction: column; gap: 6px; }
+[data-plg="onethu.class-affairs"] .ca-join-person { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border-soft, #eef1f5); background: var(--surface-2, #fafafa); }
+[data-plg="onethu.class-affairs"] .ca-join-person.is-error { border-color: rgba(209,36,47,.25); background: rgba(209,36,47,.05); color: var(--red, #b42318); }
+[data-plg="onethu.class-affairs"] .ca-join-person-avatar { width: 28px; height: 28px; border-radius: 50%; background: #7c3aed; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex: none; }
+[data-plg="onethu.class-affairs"] .ca-join-person.is-error .ca-join-person-avatar { background: #b42318; }
+[data-plg="onethu.class-affairs"] .ca-join-person-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+[data-plg="onethu.class-affairs"] .ca-join-person-ok { font-size: 11.5px; color: #15803d; background: rgba(22,163,74,.12); border-radius: 999px; padding: 2px 8px; }
+[data-plg="onethu.class-affairs"] .ca-join-modal-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-top: 4px; }
 
 `;
 
@@ -4609,6 +4632,90 @@ export default async function activate(ctx) {
       ),
     );
   };
+  const renderApprovalModal = () => {
+    if (!state.approvalOpen) return null;
+    const close = () => { state.approvalOpen = false; render(); };
+    const validItems = (state.approvalParsed || []).filter((x) => x.ok);
+    const handleFile = async (file) => {
+      if (!file) return;
+      if (file.type && !file.type.startsWith("image/")) { state.approvalMsg = "请选择二维码图片"; render(); return; }
+      try {
+        const tok = await decodeQrImageFile(file);
+        state.approvalText = (state.approvalText ? state.approvalText + "\n" : "") + tok;
+        state.approvalParsed = parseJoinTokens(state.approvalText);
+        state.approvalMsg = "已从二维码识别出申请码";
+      } catch (e) {
+        state.approvalMsg = `识别失败：${friendlyError(e)}`;
+      }
+      render();
+    };
+    return h("div", { class: "ca-modal-backdrop", onclick: (ev) => { if (ev.target === ev.currentTarget) close(); } },
+      h("div", { class: "ca-join-modal" },
+        h("div", { class: "ca-join-modal-head" },
+          h("div", {},
+            h("div", { class: "ca-join-modal-title", text: "加入同学" }),
+            h("div", { class: "ca-sub", text: "同学在「班级 → 加入班级」生成申请码后，粘贴或上传二维码即可通过" }),
+          ),
+          h("button", { type: "button", class: "ca-icon-btn", title: "关闭", onclick: close, text: "×" }),
+        ),
+        h("div", { class: "ca-join-steps" },
+          h("div", { class: "ca-join-step" }, h("span", { class: "ca-join-step-num", text: "1" }), h("span", { text: "同学：班级 → 加入班级 → 复制申请码 / 保存二维码" })),
+          h("div", { class: "ca-join-step" }, h("span", { class: "ca-join-step-num", text: "2" }), h("span", { text: "班委：粘贴文字申请码，或上传 / 拖入二维码图片识别" })),
+        ),
+        h("label", { class: "ca-join-drop",
+          ondragover: (ev) => ev.preventDefault(),
+          ondrop: (ev) => { ev.preventDefault(); const f = ev.dataTransfer?.files?.[0]; if (f) void handleFile(f); },
+        },
+          h("input", { type: "file", accept: "image/*", style: "display:none", onchange: (ev) => { const f = ev.target?.files?.[0]; ev.target.value = ""; if (f) void handleFile(f); } }),
+          h("div", { class: "ca-join-drop-icon", text: "▣" }),
+          h("div", {},
+            h("strong", { text: "上传或拖入二维码图片" }),
+            h("div", { class: "ca-sub", text: "支持截图、保存的二维码图片；也可以直接粘贴到下框" }),
+          ),
+        ),
+        h("textarea", {
+          class: "ca-textarea ca-join-textarea", rows: 3, placeholder: "在这里粘贴入班申请码（OC1.xxxx），可一次粘贴多条",
+          value: state.approvalText || "",
+          oninput: (ev) => { state.approvalText = ev.target.value; },
+          onpaste: (ev) => {
+            const items = ev.clipboardData?.items;
+            if (!items) return;
+            for (const it of items) {
+              if (String(it.type || "").startsWith("image/")) {
+                const f = it.getAsFile?.();
+                if (f) { ev.preventDefault(); void handleFile(f); return; }
+              }
+            }
+          },
+        }),
+        state.approvalMsg ? h("div", { class: "ca-sub ca-join-msg", text: state.approvalMsg }) : null,
+        (state.approvalParsed || []).length ? h("div", { class: "ca-join-parsed" },
+          state.approvalParsed.map((it) => it.ok
+            ? h("div", { class: "ca-join-person" },
+                h("span", { class: "ca-join-person-avatar", text: String(it.displayName || "同").slice(0, 1) || "同" }),
+                h("div", { class: "ca-join-person-main" },
+                  h("strong", { text: it.displayName || "未命名同学" }),
+                  h("span", { class: "ca-sub", text: `账号尾号 …${String(it.accountId).slice(-8)}` }),
+                ),
+                h("span", { class: "ca-join-person-ok", text: "可加入" }),
+              )
+            : h("div", { class: "ca-join-person is-error" },
+                h("span", { class: "ca-join-person-avatar", text: "!" }),
+                h("span", { class: "ca-sub", text: it.error }),
+              ),
+          ),
+        ) : null,
+        h("div", { class: "ca-join-modal-foot" },
+          h("div", { class: "ca-sub", text: "通过后会自动登记为「同学」，之后可在成员列表设为云盘管理员" }),
+          h("div", { class: "ca-row" },
+            btn("解析申请码", () => { state.approvalParsed = parseJoinTokens(state.approvalText); state.approvalMsg = ""; render(); }, { small: true }),
+            btn("取消", close, { small: true }),
+            validItems.length ? btn(`全部通过（${validItems.length}）`, () => void run(approveJoinTokens), { primary: true }) : null,
+          ),
+        ),
+      ),
+    );
+  };
   const renderResources = () => {
     if (state.resourcesMode === "index") return renderResourceIndex();
     const path = state.materialsPath || "/";
@@ -5300,48 +5407,9 @@ export default async function activate(ctx) {
         h("div", { class: "ca-sub", text: `共 ${d.members.length} 名登记成员 · 云盘群组 ${binding?.groupId ? `ID ${binding.groupId}` : "未设置"}` }),
       ),
       h("div", { class: "ca-actions" },
-        canManage ? btn("登记成员", () => void run(() => editMember(null)), { primary: true }) : null,
-        can("member.manage") ? btn(state.approvalOpen ? "收起入班申请" : "通过入班申请", () => { state.approvalOpen = !state.approvalOpen; render(); }) : null,
-        can("member.manage") ? btn("添加群组成员", () => void run(addMembers)) : null,
+        can("member.manage") ? btn("加入同学", () => { state.approvalOpen = true; state.approvalMsg = ""; render(); }, { primary: true }) : null,
       ),
     );
-    const approvalPanel = (state.approvalOpen && can("member.manage")) ? h("section", { class: "ca-card ca-approval-panel" },
-      (() => {
-        const validCount = (state.approvalParsed || []).filter((x) => x.ok).length;
-        return h("div", {},
-          h("div", { class: "ca-card-head" },
-            h("h3", { class: "ca-card-title", text: "通过入班申请" }),
-            h("div", { class: "ca-card-actions" }, btn("关闭", () => { state.approvalOpen = false; render(); }, { small: true })),
-          ),
-          h("div", { class: "ca-sub", text: "粘贴同学发来的申请码（每行一个），或上传二维码图片识别；通过后会加入班级并自动登记为「同学」。" }),
-          h("textarea", { class: "ca-textarea", rows: 3, placeholder: "粘贴入班申请码（OC1.xxxx）", value: state.approvalText || "", oninput: (ev) => { state.approvalText = ev.target.value; } }),
-          h("div", { class: "ca-row", style: "margin-top:8px" },
-            btn("解析申请码", () => { state.approvalParsed = parseJoinTokens(state.approvalText); state.approvalMsg = ""; render(); }, { small: true }),
-            h("label", { class: "ca-btn ca-small", style: "cursor:pointer" }, "上传二维码图片",
-              h("input", { type: "file", accept: "image/*", style: "display:none", onchange: (ev) => {
-                const f = ev.target?.files?.[0];
-                ev.target.value = "";
-                if (!f) return;
-                void (async () => {
-                  try {
-                    const tok = await decodeQrImageFile(f);
-                    state.approvalText = (state.approvalText ? state.approvalText + "\n" : "") + tok;
-                    state.approvalParsed = parseJoinTokens(state.approvalText);
-                    state.approvalMsg = "已从二维码识别出申请码";
-                  } catch (e) { state.approvalMsg = `识别失败：${friendlyError(e)}`; }
-                  render();
-                })();
-              } }),
-            ),
-            validCount ? btn(`全部通过（${validCount}）`, () => void run(approveJoinTokens), { small: true, primary: true }) : null,
-          ),
-          state.approvalMsg ? h("div", { class: "ca-sub", text: state.approvalMsg }) : null,
-          (state.approvalParsed || []).length ? h("div", { class: "ca-approval-list" }, state.approvalParsed.map((it) => h("div", { class: `ca-approval-item${it.ok ? "" : " is-error"}` },
-            it.ok ? `✓ ${it.displayName || "未命名"}（账号 …${String(it.accountId).slice(-12)}）` : `✗ ${it.error}`,
-          ))) : null,
-        );
-      })(),
-    ) : null;
     const identityCard = h("section", { class: "ca-identity-card" },
       avatarOf(me.displayName || d.accountName || "我", 52),
       h("div", { class: "ca-identity-main" },
@@ -5381,7 +5449,6 @@ export default async function activate(ctx) {
     );
     const groupButtons = h("div", { class: "ca-row" },
       btn("设置群组 ID", () => void run(setGroupId), { small: true }),
-      can("member.manage") ? btn("添加群组成员", () => void run(addMembers), { small: true, primary: true }) : null,
     );
     const cloudAdmins = groupMembers.filter((g) => isCloudAdminRole(g));
     const groupAdminInfo = groupMembers.length ? h("div", { class: "ca-sub", title: "来自清华云盘群组成员列表（isAdmin/role）" },
@@ -5503,12 +5570,18 @@ export default async function activate(ctx) {
       }) : [h("div", { class: "ca-empty", text: d.members.length ? "没有符合筛选条件的成员" : "还没有登记成员，点击「登记成员」或「添加群组成员」开始" })]),
     );
 
-    const mainCol = h("div", { class: "ca-roles-main" }, toolbar, table);
+    const advancedMembers = (canManage || can("member.manage")) ? h("details", { class: "ca-details ca-advanced-members" },
+      h("summary", { text: "高级：登记成员 / 手动添加群组账号" }),
+      h("div", { class: "ca-row", style: "margin-top:8px" },
+        canManage ? btn("登记成员", () => void run(() => editMember(null)), { small: true }) : null,
+        can("member.manage") ? btn("添加群组成员（粘贴原始账号标识）", () => void run(addMembers), { small: true }) : null,
+      ),
+    ) : null;
+    const mainCol = h("div", { class: "ca-roles-main" }, toolbar, table, advancedMembers);
     return h("div", { class: "ca-roles-page" },
       header,
       me.registered ? null : h("div", { class: "ca-banner ca-warn", text: "当前账号尚未登记为班级成员，请联系管理员登记或编辑你的云盘账号标识。" }),
       identityCard,
-      approvalPanel,
       compactLayout
         ? h("div", { class: "ca-roles-stack" },
             mainCol,
@@ -5565,7 +5638,7 @@ export default async function activate(ctx) {
     if (state.wizard && state.wizard.active) content.push(renderWizard());
     else if (binding) content.push(renderMain());
     else content.push(renderSetup());
-    rootEl.append(h("div", { class: "ca-root" }, content, renderPickerOverlay(), renderAlbumPreviewOverlay(), renderResourcePreviewOverlay()));
+    rootEl.append(h("div", { class: "ca-root" }, content, renderPickerOverlay(), renderAlbumPreviewOverlay(), renderResourcePreviewOverlay(), renderApprovalModal()));
   };
 
   const onTabReady = (root) => {
