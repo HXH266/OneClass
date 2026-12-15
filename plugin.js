@@ -1,7 +1,7 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "OneClass",
-  version: "0.4.5",
+  version: "0.4.7",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
@@ -81,6 +81,7 @@ const CSS = `
   padding: 18px 20px 28px; color: var(--text-1, #1f2328); font-size: 14px; line-height: 1.55; box-sizing: border-box;
 }
 [data-plg="onethu.class-affairs"] .ca-root * { box-sizing: border-box; }
+[data-plg="onethu.class-affairs"] .ca-mobile-scroll-hint { display: none; }
 [data-plg="onethu.class-affairs"] .ca-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
 [data-plg="onethu.class-affairs"] .ca-title { font-size: 20px; font-weight: 700; }
 [data-plg="onethu.class-affairs"] .ca-meta { margin-top: 2px; color: var(--text-2, #57606a); font-size: 12.5px; }
@@ -484,6 +485,140 @@ const CSS = `
 [data-plg="onethu.class-affairs"] .ca-scan-frame { position: absolute; top: 50%; left: 50%; width: 190px; height: 190px; transform: translate(-50%, -58%); border: 2.5px solid rgba(255,255,255,.9); border-radius: 16px; box-shadow: 0 0 0 999px rgba(0,0,0,.28); pointer-events: none; }
 [data-plg="onethu.class-affairs"] .ca-scan-hint { position: relative; z-index: 1; color: #fff; font-size: 12.5px; text-shadow: 0 1px 3px rgba(0,0,0,.5); }
 [data-plg="onethu.class-affairs"] .ca-scan-box .ca-btn { position: relative; z-index: 1; }
+
+/* ═════════ 移动端适配 ═════════ */
+@media (max-width: 760px) {
+  [data-plg="onethu.class-affairs"] .ca-explorer { flex-direction: column; align-items: stretch; gap: 8px; }
+  [data-plg="onethu.class-affairs"] .ca-exp-side { width: 100%; flex-direction: row; flex-wrap: nowrap; overflow-x: auto; padding: 6px; gap: 4px; -webkit-overflow-scrolling: touch; }
+  [data-plg="onethu.class-affairs"] .ca-exp-side-title { display: none; }
+  [data-plg="onethu.class-affairs"] .ca-exp-place { flex: none; white-space: nowrap; background: var(--surface-2, #f6f8fa); }
+  [data-plg="onethu.class-affairs"] .ca-exp-main { width: 100%; }
+  [data-plg="onethu.class-affairs"] .ca-exp-col-size,
+  [data-plg="onethu.class-affairs"] .ca-exp-col-time,
+  [data-plg="onethu.class-affairs"] .ca-exp-col-type { display: none; }
+  [data-plg="onethu.class-affairs"] .ca-exp-header { display: none; }
+  [data-plg="onethu.class-affairs"] .ca-exp-row { padding: 10px 10px; gap: 6px; }
+  [data-plg="onethu.class-affairs"] .ca-exp-col-name { min-width: 0; flex: 1 1 auto; }
+  [data-plg="onethu.class-affairs"] .ca-exp-col-ops { width: auto; flex: none; gap: 4px; }
+  [data-plg="onethu.class-affairs"] .ca-exp-main .ca-cal-toolbar { gap: 6px; }
+  [data-plg="onethu.class-affairs"] .ca-exp-crumbs { overflow-x: auto; white-space: nowrap; flex-wrap: nowrap; padding-bottom: 2px; }
+  [data-plg="onethu.class-affairs"] .ca-exp-crumb-wrap { display: inline-flex; align-items: center; }
+}
+@media (max-width: 640px) {
+  [data-plg="onethu.class-affairs"] .ca-root { padding: 10px 12px 122px; font-size: 13px; }
+  [data-plg="onethu.class-affairs"] .ca-card { padding: 11px 12px; border-radius: 12px; }
+  [data-plg="onethu.class-affairs"] .ca-card-head { align-items: flex-start; gap: 6px; }
+  [data-plg="onethu.class-affairs"] .ca-card-title { font-size: 14.5px; }
+  [data-plg="onethu.class-affairs"] .ca-card-actions { gap: 4px; }
+  [data-plg="onethu.class-affairs"] .ca-section-head h2 { font-size: 16px; }
+  [data-plg="onethu.class-affairs"] .ca-btn { padding: 6px 11px; font-size: 12.5px; }
+  [data-plg="onethu.class-affairs"] .ca-btn.ca-small { padding: 4px 8px; min-height: 28px; }
+
+  /* 导航栏：单行横向滑动，刷新固定在右 */
+  [data-plg="onethu.class-affairs"] .ca-nav { flex-wrap: nowrap; overflow: visible; padding: 5px; gap: 4px; }
+  [data-plg="onethu.class-affairs"] .ca-nav-tabs { flex-wrap: nowrap; flex: 1; min-width: 0; overflow-x: auto; gap: 2px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  [data-plg="onethu.class-affairs"] .ca-nav-tabs::-webkit-scrollbar { display: none; }
+  [data-plg="onethu.class-affairs"] .ca-nav-btn { flex: none; white-space: nowrap; padding: 6px 10px; font-size: 13px; }
+  [data-plg="onethu.class-affairs"] .ca-nav-tail { position: relative; flex: none; background: var(--ca-card-bg, var(--surface, #fff)); padding-left: 4px; box-shadow: -8px 0 8px -6px rgba(0,0,0,.16); }
+
+  /* 班级卡片紧凑化 */
+  [data-plg="onethu.class-affairs"] .ca-classcard { margin-bottom: 12px; border-radius: 14px; }
+  [data-plg="onethu.class-affairs"] .ca-classbanner { height: 112px; }
+  [data-plg="onethu.class-affairs"] .ca-classcard-body { padding: 0 12px 12px; gap: 10px; margin-top: -30px; align-items: flex-start; }
+  [data-plg="onethu.class-affairs"] .ca-classemblem { width: 58px; height: 58px; font-size: 23px; border-width: 2px; }
+  [data-plg="onethu.class-affairs"] .ca-classinfo { min-width: 0; flex: 1; padding-top: 34px; }
+  [data-plg="onethu.class-affairs"] .ca-classname { font-size: 21px; }
+  [data-plg="onethu.class-affairs"] .ca-classsub { font-size: 12px; }
+  [data-plg="onethu.class-affairs"] .ca-classactions { padding-top: 0; width: 100%; gap: 6px; }
+  [data-plg="onethu.class-affairs"] .ca-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+  [data-plg="onethu.class-affairs"] .ca-stat { padding: 8px 6px; }
+  [data-plg="onethu.class-affairs"] .ca-stat-num { font-size: 18px; }
+
+  /* 成员与角色 */
+  [data-plg="onethu.class-affairs"] .ca-roles-head { align-items: center; }
+  [data-plg="onethu.class-affairs"] .ca-roles-title { font-size: 17px; }
+  [data-plg="onethu.class-affairs"] .ca-identity-card { padding: 11px 12px; gap: 10px; border-radius: 12px; }
+  [data-plg="onethu.class-affairs"] .ca-identity-card > .ca-avatar { width: 42px !important; height: 42px !important; font-size: 18px !important; }
+  [data-plg="onethu.class-affairs"] .ca-identity-main { min-width: 0; }
+  [data-plg="onethu.class-affairs"] .ca-identity-name { font-size: 16px; }
+  [data-plg="onethu.class-affairs"] .ca-idline { gap: 5px; font-size: 11px; }
+  [data-plg="onethu.class-affairs"] .ca-idline code { font-size: 10.5px; word-break: break-all; }
+  [data-plg="onethu.class-affairs"] .ca-identity-actions { width: 100%; padding-top: 0; }
+  [data-plg="onethu.class-affairs"] .ca-member-toolbar .ca-inp { flex: 1 1 100%; width: 100%; min-width: 0; font-size: 13px; padding: 8px 10px; }
+  [data-plg="onethu.class-affairs"] .ca-filter-chips { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; padding-bottom: 2px; scrollbar-width: none; }
+  [data-plg="onethu.class-affairs"] .ca-filter-chips::-webkit-scrollbar { display: none; }
+  [data-plg="onethu.class-affairs"] .ca-filter-chip { flex: none; white-space: nowrap; }
+  [data-plg="onethu.class-affairs"] .ca-member-thead { display: none; }
+  [data-plg="onethu.class-affairs"] .ca-member-row { flex-wrap: wrap; padding: 10px 11px; row-gap: 6px; gap: 8px; }
+  [data-plg="onethu.class-affairs"] .ca-m-col-name { flex: 1 1 calc(100% - 84px); min-width: 0; }
+  [data-plg="onethu.class-affairs"] .ca-m-col-roles { order: 3; flex: 1 1 100%; min-width: 0; }
+  [data-plg="onethu.class-affairs"] .ca-m-col-ops { order: 2; margin-left: auto; min-width: 0; width: auto; }
+  [data-plg="onethu.class-affairs"] .ca-side-card { padding: 11px 12px; }
+  [data-plg="onethu.class-affairs"] .ca-group-cols { gap: 10px; }
+  [data-plg="onethu.class-affairs"] .ca-advanced-members { padding: 8px 10px; }
+  [data-plg="onethu.class-affairs"] .ca-matrix-wrap { overflow-x: auto; }
+
+  /* 向导 */
+  [data-plg="onethu.class-affairs"] .ca-wizard { margin: 0 0 10px; gap: 10px; }
+  [data-plg="onethu.class-affairs"] .ca-wizard-hero { padding: 8px 4px 2px; }
+  [data-plg="onethu.class-affairs"] .ca-wizard-title { font-size: 21px; }
+  [data-plg="onethu.class-affairs"] .ca-wizard-desc { font-size: 13px; margin-bottom: 8px; }
+  [data-plg="onethu.class-affairs"] .ca-wizard-card { padding: 14px; border-radius: 15px; gap: 10px; }
+  [data-plg="onethu.class-affairs"] .ca-wizard-choice { padding: 15px 14px; border-radius: 13px; }
+  [data-plg="onethu.class-affairs"] .ca-wizard-choice strong { font-size: 16px; }
+  [data-plg="onethu.class-affairs"] .ca-wizard-field .ca-inp { padding: 8px 10px; font-size: 14px; }
+  [data-plg="onethu.class-affairs"] .ca-wizard-advanced { padding: 9px 12px; }
+  [data-plg="onethu.class-affairs"] .ca-join-panel { padding: 12px; gap: 12px; }
+  [data-plg="onethu.class-affairs"] .ca-qr-img { width: 164px; height: 164px; }
+  [data-plg="onethu.class-affairs"] .ca-join-code { font-size: 11.5px; }
+  [data-plg="onethu.class-affairs"] .ca-invite-text { font-size: 12.5px; }
+  [data-plg="onethu.class-affairs"] .ca-wizard-ops { gap: 6px; }
+  [data-plg="onethu.class-affairs"] .ca-wizard-ops .ca-btn { flex: 1 1 auto; justify-content: center; text-align: center; min-height: 34px; }
+
+  /* 弹窗 / 加入同学 / 预览 / 选择器 */
+  [data-plg="onethu.class-affairs"] .ca-modal-backdrop,
+  [data-plg="onethu.class-affairs"] .ca-preview-backdrop,
+  [data-plg="onethu.class-affairs"] .ca-picker-backdrop { padding: 10px; }
+  [data-plg="onethu.class-affairs"] .ca-join-modal { width: 100%; max-height: 86vh; padding: 14px; border-radius: 16px; gap: 10px; }
+  [data-plg="onethu.class-affairs"] .ca-join-modal-title { font-size: 18px; }
+  [data-plg="onethu.class-affairs"] .ca-join-steps { padding: 8px 10px; gap: 5px; }
+  [data-plg="onethu.class-affairs"] .ca-join-step { font-size: 12px; align-items: flex-start; }
+  [data-plg="onethu.class-affairs"] .ca-join-drop { padding: 12px; gap: 9px; }
+  [data-plg="onethu.class-affairs"] .ca-join-drop-icon { width: 34px; height: 34px; font-size: 16px; }
+  [data-plg="onethu.class-affairs"] .ca-join-drop strong { font-size: 13px; }
+  [data-plg="onethu.class-affairs"] .ca-join-scan-actions { gap: 6px; }
+  [data-plg="onethu.class-affairs"] .ca-join-scan-actions .ca-btn,
+  [data-plg="onethu.class-affairs"] .ca-join-scan-actions label.ca-btn { min-height: 34px; display: inline-flex; align-items: center; }
+  [data-plg="onethu.class-affairs"] .ca-join-textarea { min-height: 78px; font-size: 14px; }
+  [data-plg="onethu.class-affairs"] .ca-join-modal-foot { gap: 8px; }
+  [data-plg="onethu.class-affairs"] .ca-join-modal-foot .ca-row { width: 100%; }
+  [data-plg="onethu.class-affairs"] .ca-join-modal-foot .ca-row .ca-btn { flex: 1 1 auto; justify-content: center; min-height: 34px; }
+  [data-plg="onethu.class-affairs"] .ca-scan-video { max-height: 300px; }
+  [data-plg="onethu.class-affairs"] .ca-scan-frame { width: 160px; height: 160px; }
+  [data-plg="onethu.class-affairs"] .ca-preview-modal { width: 100%; max-height: 88vh; border-radius: 14px; }
+  [data-plg="onethu.class-affairs"] .ca-preview-stage { padding: 8px 34px; }
+  [data-plg="onethu.class-affairs"] .ca-preview-nav { width: 30px; height: 30px; font-size: 20px; }
+  [data-plg="onethu.class-affairs"] .ca-picker-panel { width: 100%; max-height: 86vh; }
+  [data-plg="onethu.class-affairs"] .ca-picker-weeks { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  [data-plg="onethu.class-affairs"] .ca-picker-days { gap: 3px; }
+  [data-plg="onethu.class-affairs"] .ca-picker-day { padding: 6px 0; font-size: 10.5px; }
+
+  /* 日历 / 活动 / 班委会 */
+  [data-plg="onethu.class-affairs"] .ca-cal-toolbar { gap: 6px; }
+  [data-plg="onethu.class-affairs"] .ca-cal-toolbar .ca-btn { min-height: 30px; }
+  [data-plg="onethu.class-affairs"] .ca-cal-scroll { -webkit-overflow-scrolling: touch; }
+  [data-plg="onethu.class-affairs"] .ca-mobile-scroll-hint { display: block; font-size: 11.5px; color: var(--text-3, #6e7781); text-align: right; margin: -2px 2px 4px; }
+  [data-plg="onethu.class-affairs"] .ca-tl { border-radius: 12px; }
+  [data-plg="onethu.class-affairs"] .ca-tl-inner,
+  [data-plg="onethu.class-affairs"] .ca-tl-dayhead { min-width: 600px; }
+  [data-plg="onethu.class-affairs"] .ca-tl-scroll { max-height: 70vh; }
+  [data-plg="onethu.class-affairs"] .ca-info-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+  [data-plg="onethu.class-affairs"] .ca-info-item { padding: 7px 8px; }
+  [data-plg="onethu.class-affairs"] .ca-album-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  [data-plg="onethu.class-affairs"] .ca-agenda-row { gap: 6px; }
+  [data-plg="onethu.class-affairs"] .ca-action-form .ca-inp { flex: 1 1 100%; }
+  [data-plg="onethu.class-affairs"] .ca-foot { font-size: 11px; }
+}
 
 `;
 
@@ -4606,6 +4741,7 @@ export default async function activate(ctx) {
       ),
       h("div", { class: "ca-banner", text: "活动、班委会会自动识别为班级日程（按角色可见），并同步到 OneTHU 日程页的「班级日程」来源。点击日程可查看详情。" }),
       can("calendar.manage") ? null : h("div", { class: "ca-banner", text: "当前身份只读：你的角色没有 calendar.manage 权限。" }),
+      h("div", { class: "ca-mobile-scroll-hint", text: state.calendarView === "week" ? "左右滑动查看整周 →" : "左右滑动查看完整一周 →" }),
       gridEl,
       renderTasks(),
     );
