@@ -1,7 +1,7 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "班务",
-  version: "0.3.30",
+  version: "0.3.31",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
@@ -646,7 +646,7 @@ export default async function activate(ctx) {
     if (!cached || cached.repoId !== binding.repoId || normalizeRoot(cached.rootPath) !== binding.rootPath) return;
     const data = cached.data;
     if (!data || typeof data !== "object") return;
-    for (const k of ["announcements", "events", "tasks", "resources", "memories", "activities", "meetings", "surveys", "members", "terms"]) {
+    for (const k of ["announcements", "events", "tasks", "resources", "memories", "activities", "albums", "meetings", "surveys", "members", "terms"]) {
       if (!Array.isArray(data[k])) data[k] = [];
     }
     state.data = data;
@@ -665,6 +665,7 @@ export default async function activate(ctx) {
       resources: data.resources,
       memories: data.memories.map((m) => ({ ...m, body: trim(m.body) })),
       activities: data.activities,
+      albums: data.albums,
       meetings: data.meetings,
       surveys: data.surveys,
       terms: data.terms,
@@ -703,7 +704,7 @@ export default async function activate(ctx) {
       } catch (e) {
         classError = friendlyError(e);
       }
-      const dirs = ["announcements", "calendar/events", "tasks", "resources/index", "memory/entries", "meta/members", "activities", "meetings", "surveys", "calendar/terms"];
+      const dirs = ["announcements", "calendar/events", "tasks", "resources/index", "memory/entries", "meta/members", "activities", "meetings", "surveys", "calendar/terms", "albums"];
       const lists = await Promise.all(dirs.map((d) => listCloudDir(d)));
       const issues = [];
       let roleDefs = {};
@@ -936,10 +937,35 @@ export default async function activate(ctx) {
           };
         }),
       ]);
+      const albumsRaw = await mapLimit((lists[10] || []).filter((e) => e.kind === "dir"), 6, async (dir) => {
+        try {
+          const raw = await readCloudText(`albums/${dir.name}/album.json`, 256 * 1024);
+          const obj = JSON.parse(raw);
+          if (!obj || typeof obj !== "object") return null;
+          return {
+            id: String(obj.id || dir.name), activityId: String(obj.activityId || ""),
+            title: String(obj.title || dir.name), date: String(obj.date || ""),
+            createdAt: String(obj.createdAt || ""), updatedAt: String(obj.updatedAt || ""),
+            albumFolder: `albums/${dir.name}`, folder: `albums/${dir.name}`,
+          };
+        } catch { return null; }
+      });
       if (gen !== generation || binding?.repoId !== current.repoId) return;
       const clean = (arr) => arr.filter((x) => x && typeof x === "object");
       const members = clean(membersRaw);
       const me = resolveMe(account, members, roleDefs);
+      const albums = clean(albumsRaw);
+      for (const act of clean(activities)) {
+        const folder = albumFolderOf(act);
+        if (!albums.some((al) => al.albumFolder === folder || al.folder === folder)) {
+          albums.push({
+            id: act.id, activityId: act.id, title: act.title, date: act.date || "",
+            createdAt: act.createdAt || "", updatedAt: act.updatedAt || "",
+            albumFolder: folder, folder,
+          });
+        }
+      }
+      albums.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || String(b.title || "").localeCompare(String(a.title || ""), "zh-CN"));
       const data = {
         root: current.rootPath,
         classInfo,
@@ -951,6 +977,7 @@ export default async function activate(ctx) {
         resources: clean(resources).sort((a, b) => String(a.title).localeCompare(String(b.title), "zh-CN")),
         memories: clean(memories).sort((a, b) => String(b.date).localeCompare(String(a.date))),
         activities: clean(activities).sort((a, b) => String(b.date).localeCompare(String(a.date))),
+        albums,
         meetings: clean(meetings).sort((a, b) => String(b.date).localeCompare(String(a.date))),
         surveys: clean(surveys).sort((a, b) => String(b.deadline).localeCompare(String(a.deadline))),
         terms: clean(termsRaw).sort((a, b) => String(a.firstWeekMonday).localeCompare(String(b.firstWeekMonday))),
@@ -1891,6 +1918,36 @@ export default async function activate(ctx) {
       state.albumPhotos = await fetchAlbumPhotos(activity, entries);
     } catch (e) { state.error = friendlyError(e); }
     finally { state.albumLoading = false; render(); }
+  };
+
+  const createAlbum = async () => {
+    if (!can("activity.manage") && !can("resource.manage")) throw new Error("当前身份没有创建相册权限");
+    const f = await askForm("新建相册", [
+      { key: "title", label: "相册名称", required: true, placeholder: "例如：班级合影 / 秋季出游", default: "" },
+      { key: "date", label: "日期", kind: "date", default: todayYmd() },
+    ]);
+    if (!f) return;
+    const title = String(f.title || "").trim();
+    if (!title) throw new Error("相册名称不能为空");
+    const date = String(f.date || todayYmd()).slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("日期格式不正确");
+    const id = newId();
+    const now = new Date().toISOString();
+    const album = { id, activityId: "", title, date, createdAt: now, updatedAt: now };
+    await writeRecord(`albums/${id}`, "album.json", JSON.stringify(album, null, 2));
+    state.notice = `已创建相册「${title}」，可上传照片`;
+    await reload();
+    const created = (state.data?.albums || []).find((a) => a.id === id) || { id, title, date, albumFolder: `albums/${id}` };
+    await openAlbum(created);
+  };
+  const removeStandaloneAlbum = async (album) => {
+    if (!can("activity.manage") && !can("resource.manage")) throw new Error("当前身份没有删除相册权限");
+    if (album.activityId) throw new Error("活动相册随活动管理，不能单独删除");
+    if (!(await confirmAsk(`删除相册「${album.title}」及其中的全部照片？`, { danger: true, title: "删除相册", confirmText: "删除" }))) return;
+    await api.cloud.remove(binding.repoId, joinRoot(binding.rootPath, albumFolderOf(album)), "dir");
+    if (state.albumOpen === album.id) { state.albumOpen = null; state.albumEntries = []; state.albumPhotos = []; state.albumPhotosOpen = false; state.albumPreview = null; }
+    state.notice = `相册「${album.title}」已删除`;
+    await reload();
   };
 
   /* ---------- 共同记忆 ---------- */
@@ -2991,7 +3048,7 @@ export default async function activate(ctx) {
       state.albumPreview = { ...pv, name: photos[ni].name };
       render();
     };
-    const activity = (state.data?.activities || []).find((a) => a.id === pv.activityId);
+    const activity = (state.data?.activities || []).find((a) => a.id === pv.activityId) || (state.data?.albums || []).find((a) => a.id === pv.activityId);
     return h("div", { class: "ca-preview-backdrop", onclick: (ev) => { if (ev.target === ev.currentTarget) close(); } },
       h("div", { class: "ca-preview-modal" },
         h("div", { class: "ca-preview-head" },
@@ -3408,23 +3465,27 @@ export default async function activate(ctx) {
   };
 
   const renderAlbums = () => {
-    const acts = state.data.activities;
-    const albumSection = section("活动相册", acts, (a) => {
+    const albums = state.data.albums || [];
+    const canCreate = can("activity.manage") || can("resource.manage");
+    const albumSection = section("班级相册", albums, (a) => {
       const isOpen = state.albumOpen === a.id;
       const files = isOpen ? state.albumEntries : [];
+      const linked = !!a.activityId;
       return h("article", { class: "ca-card" },
         h("div", { class: "ca-card-head" },
           h("h3", { class: "ca-card-title", text: a.title }),
-          h("span", { class: "ca-tag", text: fmtDate(a.date) }),
+          linked ? h("span", { class: "ca-tag ca-pin", text: "活动相册" }) : h("span", { class: "ca-tag", text: "独立相册" }),
+          a.date ? h("span", { class: "ca-tag", text: fmtDate(a.date) }) : null,
           h("div", { class: "ca-card-actions" },
-            btn(isOpen ? "刷新相册" : "打开相册", () => void openAlbum(a), { small: true }),
-            (can("activity.manage") || can("resource.manage")) ? h("label", { class: "ca-btn ca-small", style: "cursor:pointer" },
+            btn(isOpen ? "刷新相册" : "打开相册", () => void openAlbum(a, { stay: true }), { small: true }),
+            canCreate ? h("label", { class: "ca-btn ca-small", style: "cursor:pointer" },
               state.uploading ? "上传中…" : "上传照片",
               h("input", {
                 type: "file", accept: "image/*", multiple: true, style: "display:none", disabled: state.uploading,
                 onchange: (ev) => { const fs = ev.target?.files; if (fs && fs.length) void uploadAlbum(a, fs); ev.target.value = ""; },
               }),
             ) : null,
+            (!linked && canCreate) ? btn("删除相册", () => void run(() => removeStandaloneAlbum(a)), { small: true, danger: true }) : null,
           ),
         ),
         h("div", { class: "ca-sub", text: `相册文件夹：${albumFolderOf(a)}/` }),
@@ -3434,7 +3495,10 @@ export default async function activate(ctx) {
           !state.albumLoading && !state.albumError ? renderAlbumGallery(a, files) : null,
         ) : null,
       );
-    }, { empty: "暂无活动相册（新建活动时会自动创建相册文件夹）" });
+    }, {
+      empty: "暂无相册：活动相册会随活动自动创建，也可以点击「新建相册」创建独立相册",
+      action: canCreate ? btn("新建相册", () => void run(createAlbum), { primary: true }) : null,
+    });
     return h("div", {}, albumSection, renderMemory());
   };
 
