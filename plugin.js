@@ -1,7 +1,7 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "班务",
-  version: "0.3.20",
+  version: "0.3.22",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
@@ -1312,10 +1312,10 @@ export default async function activate(ctx) {
     if (!can("announcement.publish")) throw new Error("当前身份没有发布公告权限（announcement.publish）");
     const f = await askForm(item ? "编辑公告" : "发布公告", [
       { key: "title", label: "标题", required: true, default: item?.title || "" },
-      { key: "date", label: "发布时间（YYYY-MM-DD）", default: item?.date?.slice(0, 10) || todayYmd() },
-      { key: "tags", label: "标签（逗号分隔）", default: (item?.tags || []).join(", ") },
+      { key: "date", label: "发布时间", kind: "date", default: item?.date?.slice(0, 10) || todayYmd() },
+      { key: "tags", label: "标签", kind: "tags", placeholder: "输入标签后回车添加", default: (item?.tags || []).join(", ") },
       { key: "pinned", label: "是否置顶", kind: "select", options: [{ value: "false", label: "否" }, { value: "true", label: "是" }], default: item?.pinned ? "true" : "false" },
-      { key: "body", label: "正文（Markdown）", kind: "textarea", default: item?.body || "" },
+      { key: "body", label: "正文（Markdown）", kind: "textarea", rows: 16, default: item?.body || "" },
     ]);
     if (!f) return;
     const title = String(f.title || "").trim();
@@ -1354,13 +1354,13 @@ export default async function activate(ctx) {
     const rolesText = (item?.audience?.roles || []).join(", ");
     const f = await askForm(item ? "编辑日程" : "新建日程", [
       { key: "title", label: "标题", required: true, default: item?.title || "" },
-      { key: "date", label: "日期（YYYY-MM-DD）", required: true, default: startDate },
-      { key: "start", label: "开始时间（HH:MM）", default: st },
-      { key: "end", label: "结束时间（HH:MM）", default: et },
+      { key: "date", label: "日期", kind: "date", required: true, default: startDate },
+      { key: "start", label: "开始时间", kind: "time", default: st },
+      { key: "end", label: "结束时间", kind: "time", default: et },
       { key: "allDay", label: "全天", kind: "select", options: [{ value: "false", label: "否" }, { value: "true", label: "是" }], default: item?.allDay ? "true" : "false" },
       { key: "location", label: "地点", default: item?.location || "" },
       { key: "category", label: "分类（班会/活动/考试/团日/班委会等）", default: item?.category || "" },
-      { key: "audienceRoles", label: "可见/注入角色（逗号分隔，如 classLeader,committee；留空=全班）", default: rolesText },
+      { key: "audienceRoles", label: "可见/注入角色（留空=全班）", kind: "multi-select", options: Object.entries(state.data?.roles || DEFAULT_ROLES).map(([value, def]) => ({ value, label: def.label || value })), default: rolesText },
       { key: "rrule", label: "重复规则（可选，如 FREQ=WEEKLY;BYDAY=MO;COUNT=8）", default: item?.recurrence?.rrule || "" },
       { key: "description", label: "备注", kind: "textarea", default: item?.description || "" },
     ]);
@@ -1405,8 +1405,8 @@ export default async function activate(ctx) {
     const activityIdDefault = item?.activityId || preset?.activityId || "";
     const f = await askForm(item ? "编辑任务" : "新建任务", [
       { key: "title", label: "任务标题", required: true, default: item?.title || preset?.title || "" },
-      { key: "due", label: "截止日期（YYYY-MM-DD）", default: item?.due || preset?.due || "" },
-      { key: "assignees", label: "负责人（成员 ID 或姓名，逗号分隔）", default: (item?.assignees || []).join(", ") },
+      { key: "due", label: "截止日期", kind: "date", default: item?.due || preset?.due || "" },
+      { key: "assignees", label: "负责人", kind: "tags", placeholder: "输入成员姓名或 ID 后回车添加", default: (item?.assignees || []).join(", ") },
       { key: "status", label: "状态", kind: "select", options: [{ value: "open", label: "进行中" }, { value: "done", label: "已完成" }], default: item?.status === "done" ? "done" : "open" },
       { key: "activityId", label: "关联活动 ID（可选）", default: activityIdDefault },
       { key: "description", label: "说明", kind: "textarea", default: item?.description || "" },
@@ -1443,7 +1443,7 @@ export default async function activate(ctx) {
       { key: "title", label: "资料标题", required: true, default: item?.title || "" },
       { key: "course", label: "课程/分类", default: item?.course || "" },
       { key: "kind", label: "类型（课件/真题/笔记/模板等）", default: item?.kind || "" },
-      { key: "tags", label: "标签（逗号分隔）", default: (item?.tags || []).join(", ") },
+      { key: "tags", label: "标签", kind: "tags", placeholder: "输入标签后回车添加", default: (item?.tags || []).join(", ") },
       { key: "library", label: "所在库（materials 或 data）", default: item?.library || "materials" },
       { key: "path", label: "文件路径（相对库根）", default: item?.path || "" },
       { key: "description", label: "说明", kind: "textarea", default: item?.description || "" },
@@ -1655,10 +1655,10 @@ export default async function activate(ctx) {
     if (!can("memory.publish")) throw new Error("当前身份没有发布共同记忆权限（memory.publish）");
     const f = await askForm(item ? "编辑记忆" : "发布共同记忆", [
       { key: "title", label: "标题", required: true, default: item?.title || "" },
-      { key: "date", label: "日期（YYYY-MM-DD）", default: item?.date?.slice(0, 10) || todayYmd() },
-      { key: "tags", label: "标签（逗号分隔）", default: (item?.tags || []).join(", ") },
+      { key: "date", label: "日期", kind: "date", default: item?.date?.slice(0, 10) || todayYmd() },
+      { key: "tags", label: "标签", kind: "tags", placeholder: "输入标签后回车添加", default: (item?.tags || []).join(", ") },
       { key: "activityId", label: "关联活动 ID（可选）", default: item?.activityId || "" },
-      { key: "body", label: "正文（Markdown）", kind: "textarea", default: item?.body || "" },
+      { key: "body", label: "正文（Markdown）", kind: "textarea", rows: 12, default: item?.body || "" },
     ]);
     if (!f) return;
     const title = String(f.title || "").trim();
@@ -1771,14 +1771,14 @@ export default async function activate(ctx) {
     const f = await askForm("编辑活动基本信息", [
       { key: "typeId", label: "活动类型", kind: "select", options: tplOptions, default: item?.typeId || templates[0]?.id || "other", hintByValue },
       { key: "title", label: "活动名称", required: true, default: item?.title || "" },
-      { key: "date", label: "活动日期（YYYY-MM-DD）", default: dateDefault },
-      { key: "start", label: "开始时间（HH:MM）", default: st },
-      { key: "end", label: "结束时间（HH:MM）", default: et },
+      { key: "date", label: "活动日期", kind: "date", default: dateDefault },
+      { key: "start", label: "开始时间", kind: "time", default: st },
+      { key: "end", label: "结束时间", kind: "time", default: et },
       { key: "allDay", label: "全天", kind: "select", options: [{ value: "false", label: "否" }, { value: "true", label: "是" }], default: item?.allDay ? "true" : "false" },
       { key: "location", label: "地点", default: item?.location || "" },
       { key: "organizer", label: "负责人 / 组织者", default: item?.organizer || state.data?.me?.displayName || "" },
       { key: "status", label: "活动阶段", kind: "select", options: [{ value: "planned", label: "筹备中" }, { value: "signup", label: "报名中" }, { value: "held", label: "已举办" }, { value: "cancelled", label: "已取消" }], default: item?.status || "planned" },
-      { key: "audienceRoles", label: "日程受众角色（逗号分隔；留空=全班；活动会自动被 OneTHU 日程识别）", default: rolesText },
+      { key: "audienceRoles", label: "日程受众角色（留空=全班；活动会自动被 OneTHU 日程识别）", kind: "multi-select", options: Object.entries(state.data?.roles || DEFAULT_ROLES).map(([value, def]) => ({ value, label: def.label || value })), default: rolesText },
     ]);
     if (!f) return;
     const title = String(f.title || "").trim();
@@ -1839,9 +1839,11 @@ export default async function activate(ctx) {
     await patchActivity(item, { summary: String(f.summary || "") }, "活动总结已保存");
   };
   const editActivityLinks = async (item) => {
+    const memOptions = (state.data?.memories || []).map((m) => ({ value: m.id, label: m.title || m.id }));
+    const resOptions = (state.data?.resources || []).map((r) => ({ value: r.id, label: r.title || r.id }));
     const f = await askForm("关联共同记忆 / 资料", [
-      { key: "memoryIds", label: "关联记忆 ID（逗号分隔）", default: (item.memoryIds || []).join(", ") },
-      { key: "resourceIds", label: "关联资料索引 ID（逗号分隔）", default: (item.resourceIds || []).join(", ") },
+      { key: "memoryIds", label: "关联共同记忆", kind: "multi-select", options: memOptions, default: (item.memoryIds || []).join(",") },
+      { key: "resourceIds", label: "关联资料", kind: "multi-select", options: resOptions, default: (item.resourceIds || []).join(",") },
     ]);
     if (!f) return;
     await patchActivity(item, {
@@ -1879,12 +1881,12 @@ export default async function activate(ctx) {
     const et = item?.end && item.end.includes("T") ? item.end.slice(11, 16) : "22:00";
     const f = await askForm(item ? "编辑班委会" : "新建班委会", [
       { key: "title", label: "会议名称", required: true, default: item?.title || "" },
-      { key: "date", label: "日期（YYYY-MM-DD）", default: dateDefault },
-      { key: "start", label: "开始时间（HH:MM）", default: st },
-      { key: "end", label: "结束时间（HH:MM）", default: et },
+      { key: "date", label: "日期", kind: "date", default: dateDefault },
+      { key: "start", label: "开始时间", kind: "time", default: st },
+      { key: "end", label: "结束时间", kind: "time", default: et },
       { key: "location", label: "地点", default: item?.location || "" },
       { key: "status", label: "状态", kind: "select", options: [{ value: "planned", label: "筹备中" }, { value: "held", label: "已召开" }, { value: "cancelled", label: "已取消" }], default: item?.status || "planned" },
-      { key: "attendees", label: "参会人（逗号分隔）", default: (item?.attendees || []).join(", ") },
+      { key: "attendees", label: "参会人", kind: "multi-select", options: (state.data?.members || []).map((m) => ({ value: m.displayName || m.id, label: `${m.displayName || m.id}（${m.id}）` })), default: (item?.attendees || []).join(",") },
       { key: "agenda", label: "议程（每行一项；班委会会自动被 OneTHU 日程识别且仅班委可见）", kind: "textarea", default: agendaText },
       { key: "actionItems", label: "行动项（每行一项，格式：内容 | 负责人 | 截止日期，可转为班务任务）", kind: "textarea", default: actionText },
       { key: "decisions", label: "决议 / 需要落实的事项", kind: "textarea", default: item?.decisions || "" },
@@ -1970,7 +1972,7 @@ export default async function activate(ctx) {
     const f = await askForm(item ? "编辑问卷链接" : "添加问卷/报名链接", [
       { key: "title", label: "标题", required: true, default: item?.title || "" },
       { key: "url", label: "问卷链接", required: true, default: item?.url || "" },
-      { key: "deadline", label: "截止时间（YYYY-MM-DD，可选）", default: item?.deadline?.slice(0, 10) || "" },
+      { key: "deadline", label: "截止日期（可选）", kind: "date", default: item?.deadline?.slice(0, 10) || "" },
       { key: "eventId", label: "关联日程 ID（可选）", default: item?.eventId || "" },
       { key: "activityId", label: "关联活动 ID（可选）", default: item?.activityId || "" },
       { key: "description", label: "说明", kind: "textarea", default: item?.description || "" },
@@ -2007,7 +2009,7 @@ export default async function activate(ctx) {
     const f = await askForm(item ? "编辑成员角色" : "登记成员", [
       { key: "displayName", label: "显示名", default: item?.displayName || "" },
       { key: "accountId", label: "云盘内部账号标识（@auth.local；本人可在插件获取）", default: item?.accountId || "", required: !item },
-      { key: "roles", label: `角色（逗号分隔，可选：${roleChoices.join(", ")}）`, default: (item?.roles || ["member"]).join(", ") },
+      { key: "roles", label: "角色（可多选）", kind: "multi-select", options: roleChoices.map((k) => ({ value: k, label: state.data?.roles?.[k]?.label || k })), default: (item?.roles || ["member"]).join(",") },
     ]);
     if (!f) return;
     const id = item?.id || newId();
