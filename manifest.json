@@ -2,7 +2,7 @@
   "id": "onethu.class-affairs",
   "kind": "js",
   "name": "OneClass",
-  "version": "0.4.10",
+  "version": "0.4.11",
   "author": "HXH266",
   "description": "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（极简创建/详情补充/自动识别日程与相册）、日程周/学期视图、班委会（仅班委）、相册、文件资源管理器式资料库、共同记忆与成员角色，并通过 cal:source 注入 OneTHU 日历。",
   "entry": "plugin.js",
