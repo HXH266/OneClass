@@ -1,7 +1,7 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "班务",
-  version: "0.3.25",
+  version: "0.3.26",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
@@ -340,6 +340,19 @@ const CSS = `
 [data-plg="onethu.class-affairs"] .ca-inline-chips { display: flex; flex-wrap: wrap; gap: 5px; width: 100%; }
 [data-plg="onethu.class-affairs"] .ca-inline-check { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--text-2, #50504b); }
 [data-plg="onethu.class-affairs"] .ca-inline-ops { display: flex; gap: 5px; align-items: center; margin-top: 2px; flex-wrap: wrap; }
+[data-plg="onethu.class-affairs"] .ca-agenda-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--border-soft, #eef1f5); }
+[data-plg="onethu.class-affairs"] .ca-agenda-row:last-child { border-bottom: none; }
+[data-plg="onethu.class-affairs"] .ca-agenda-check { display: flex; align-items: flex-start; gap: 8px; min-width: 0; flex: 1; font-size: 13.5px; cursor: pointer; }
+[data-plg="onethu.class-affairs"] .ca-agenda-text { overflow-wrap: anywhere; }
+[data-plg="onethu.class-affairs"] .ca-agenda-text.is-done { text-decoration: line-through; color: var(--text-3, #6e7781); }
+[data-plg="onethu.class-affairs"] .ca-agenda-editing { border-bottom: none; }
+[data-plg="onethu.class-affairs"] .ca-agenda-editing .ca-inp { flex: 1; min-width: 0; width: auto; }
+[data-plg="onethu.class-affairs"] .ca-agenda-add { display: flex; gap: 6px; align-items: center; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border-soft, #e5e7eb); }
+[data-plg="onethu.class-affairs"] .ca-agenda-add .ca-inp { flex: 1; min-width: 0; width: auto; }
+[data-plg="onethu.class-affairs"] .ca-action-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; padding: 8px; border-radius: 8px; background: var(--hover, rgba(127,127,127,.05)); }
+[data-plg="onethu.class-affairs"] .ca-action-form .ca-inp { width: auto; flex: 1 1 150px; min-width: 0; }
+[data-plg="onethu.class-affairs"] .ca-textarea { width: 100%; min-height: 130px; padding: 8px 10px; border: 1px solid var(--border, #d0d7de); border-radius: 8px; background: var(--surface, #fff); color: var(--text-1, #212120); font: inherit; font-size: 13px; resize: vertical; }
+[data-plg="onethu.class-affairs"] .ca-inline-full { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
 `;
 
 export default async function activate(ctx) {
@@ -404,6 +417,11 @@ export default async function activate(ctx) {
     memberRoleFilter: "all",
     groupIdProbeDone: false,
     inlineActivityEdit: null,
+    meetingDetailId: "",
+    meetingInlineEdit: null,
+    meetingAgendaDraft: "",
+    meetingAgendaEdit: null,
+    meetingActionEdit: null,
   };
 
   const safeGet = (key, fallback = null) => {
@@ -1890,62 +1908,166 @@ export default async function activate(ctx) {
     void openAlbum(item, { stay: true });
   };
 
+  const weekNumberForYmd = (dateStr) => {
+    const terms = state.data?.terms || [];
+    const classTermId = state.data?.classInfo?.currentTermId;
+    const target = new Date(`${dateStr}T00:00:00`).getTime();
+    if (!Number.isFinite(target)) return null;
+    const covering = terms.find((t) => t.firstWeekMonday && target >= new Date(`${t.firstWeekMonday}T00:00:00`).getTime());
+    const term = terms.find((t) => t.termId === classTermId && (!covering || t === covering)) || covering || terms.find((t) => t.termId === classTermId) || terms[0];
+    if (!term?.firstWeekMonday) return null;
+    const startMs = new Date(`${term.firstWeekMonday}T00:00:00`).getTime();
+    const days = Math.floor((target - startMs) / 86400000);
+    if (!Number.isFinite(days) || days < 0) return null;
+    const week = Math.floor(days / 7) + 1;
+    if (term.totalWeeks && week > Number(term.totalWeeks) + 4) return null;
+    return week;
+  };
+  const autoMeetingTitle = (dateStr) => {
+    const w = weekNumberForYmd(dateStr);
+    return w ? `第${w}周班委会` : `${fmtDate(dateStr)} 班委会`;
+  };
+  const addMinutesToHm = (hm, mins) => {
+    const parts = String(hm || "21:00").split(":").map((x) => Number(x));
+    const base = (Number.isFinite(parts[0]) ? parts[0] : 21) * 60 + (Number.isFinite(parts[1]) ? parts[1] : 0);
+    const total = ((base + mins) % 1440 + 1440) % 1440;
+    return `${pad(Math.floor(total / 60))}:${pad(total % 60)}`;
+  };
   const editMeeting = async (item) => {
     if (!can("meeting.manage")) throw new Error("当前身份没有管理会议权限（meeting.manage）");
-    const agendaText = (item?.agenda || []).map((a) => a.title || a).join("\n");
-    const actionText = (item?.actionItems || []).map((a) => [a.text || a, a.assignee || "", a.due || ""].join(" | ").replace(/\s*\|\s*\|?\s*$/, "")).join("\n");
-    const dateDefault = item?.start?.slice(0, 10) || item?.date?.slice(0, 10) || todayYmd();
-    const st = item?.start && item.start.includes("T") ? item.start.slice(11, 16) : "21:00";
-    const et = item?.end && item.end.includes("T") ? item.end.slice(11, 16) : "22:00";
-    const f = await askForm(item ? "编辑班委会" : "新建班委会", [
-      { key: "title", label: "会议名称", required: true, default: item?.title || "" },
-      { key: "date", label: "日期", kind: "date", default: dateDefault },
-      { key: "start", label: "开始时间", kind: "time", default: st },
-      { key: "end", label: "结束时间", kind: "time", default: et },
-      { key: "location", label: "地点", default: item?.location || "" },
-      { key: "status", label: "状态", kind: "select", options: [{ value: "planned", label: "筹备中" }, { value: "held", label: "已召开" }, { value: "cancelled", label: "已取消" }], default: item?.status || "planned" },
-      { key: "attendees", label: "参会人", kind: "multi-select", options: (state.data?.members || []).map((m) => ({ value: m.displayName || m.id, label: `${m.displayName || m.id}（${m.id}）` })), default: (item?.attendees || []).join(",") },
-      { key: "agenda", label: "议程（每行一项；班委会会自动被 OneTHU 日程识别且仅班委可见）", kind: "textarea", default: agendaText },
-      { key: "actionItems", label: "行动项（每行一项，格式：内容 | 负责人 | 截止日期，可转为班务任务）", kind: "textarea", default: actionText },
-      { key: "decisions", label: "决议 / 需要落实的事项", kind: "textarea", default: item?.decisions || "" },
-      { key: "minutes", label: "会议纪要（Markdown）", kind: "textarea", default: item?.minutes || "" },
+    if (item) { state.meetingDetailId = item.id; state.meetingInlineEdit = null; render(); return; }
+    const dateDefault = todayYmd();
+    const f = await askForm("新建班委会", [
+      { key: "date", label: "日期", kind: "date", required: true, default: dateDefault },
+      { key: "start", label: "开始时间", kind: "time", required: true, default: "21:00" },
+      { key: "title", label: "会议名称", placeholder: `留空自动生成：${autoMeetingTitle(dateDefault)}`, hint: "只选时间即可；名称留空会按所选日期自动生成「第X周班委会」", default: "" },
     ]);
     if (!f) return;
-    const title = String(f.title || "").trim();
-    if (!title) throw new Error("会议名称不能为空");
-    const id = item?.id || newId();
-    const fileName = item?.file || `mtg-${id}.json`;
     const date = String(f.date || todayYmd()).slice(0, 10);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("日期格式应为 YYYY-MM-DD");
-    const start = isoOf(date, String(f.start || "21:00"));
-    const end = isoOf(date, String(f.end || "22:00"));
-    const location = String(f.location || "").trim();
-    const status = String(f.status || "planned");
-    const agenda = String(f.agenda || "").split("\n").map((s) => s.trim()).filter(Boolean).map((t) => ({ title: t, done: false }));
-    const actionItems = String(f.actionItems || "").split("\n").map((s) => s.trim()).filter(Boolean).map((line) => {
-      const parts = line.split("|").map((x) => x.trim());
-      return { text: parts[0] || line, assignee: parts[1] || "", due: parts[2] || "", taskId: null };
-    });
-    const oldActions = Array.isArray(item?.actionItems) ? item.actionItems : [];
-    for (const a of actionItems) {
-      const old = oldActions.find((o) => o && o.text === a.text);
-      if (old?.taskId) a.taskId = old.taskId;
-    }
-    const decisions = String(f.decisions || "");
-    const minutes = String(f.minutes || "");
-    const meId = state.data?.me?.memberId || "";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("日期格式不正确");
+    const startHm = String(f.start || "21:00");
+    const rawTitle = String(f.title || "").trim();
+    const title = !rawTitle || /^第\d+周班委会$/.test(rawTitle) ? autoMeetingTitle(date) : rawTitle;
+    const id = newId();
+    const fileName = `mtg-${id}.json`;
     const now = new Date().toISOString();
-    const eventId = item?.eventId || "";
     const obj = {
-      id, title, termId: state.data?.classInfo?.currentTermId || "", date, start, end, location, status,
-      eventId, attendees: String(f.attendees || "").split(",").map((s) => s.trim()).filter(Boolean),
-      agenda, actionItems, decisions, minutes,
-      createdAt: item?.createdAt || now, updatedAt: now, revision: (Number(item?.revision) || 0) + 1,
+      id, title, termId: state.data?.classInfo?.currentTermId || "",
+      date, start: isoOf(date, startHm), end: isoOf(date, addMinutesToHm(startHm, 60)),
+      location: "", status: "planned", eventId: "", attendees: [],
+      agenda: [], actionItems: [], decisions: "", minutes: "",
+      createdAt: now, updatedAt: now, revision: 1,
     };
-    if (item && !(await ensureNoConflict(`meetings/${fileName}`, item))) return;
     await writeRecord("meetings", fileName, JSON.stringify(obj, null, 2));
-    state.notice = item ? "班委会已更新，OneTHU 班委日程会自动同步显示" : "班委会已创建，将自动出现在班委成员的 OneTHU 日程中（仅班委可见）";
+    state.meetingDetailId = id;
+    state.notice = "班委会已创建，将自动出现在班委成员的 OneTHU 日程中（仅班委/班长/辅导员可见）";
     await reload();
+  };
+  const patchMeeting = async (meeting, patch, notice) => {
+    if (!can("meeting.manage")) throw new Error("当前身份没有管理会议权限（meeting.manage）");
+    const obj = {
+      id: meeting.id, title: meeting.title, termId: meeting.termId || state.data?.classInfo?.currentTermId || "",
+      date: meeting.date, start: meeting.start || "", end: meeting.end || "", location: meeting.location || "",
+      status: meeting.status || "planned", eventId: meeting.eventId || "",
+      attendees: meeting.attendees || [], agenda: meeting.agenda || [], actionItems: meeting.actionItems || [],
+      decisions: meeting.decisions || "", minutes: meeting.minutes || "",
+      createdAt: meeting.createdAt || new Date().toISOString(), updatedAt: new Date().toISOString(),
+      revision: (Number(meeting.revision) || 0) + 1,
+      ...patch,
+    };
+    if (!(await ensureNoConflict(`meetings/${meeting.file}`, meeting))) return null;
+    await writeRecord("meetings", meeting.file, JSON.stringify(obj, null, 2));
+    if (notice) state.notice = notice;
+    await reload();
+    return obj;
+  };
+  const startMeetingInline = (m, key) => {
+    const date = m.date || (m.start ? String(m.start).slice(0, 10) : todayYmd());
+    const st = m.start && String(m.start).includes("T") ? String(m.start).slice(11, 16) : "21:00";
+    const et = m.end && String(m.end).includes("T") ? String(m.end).slice(11, 16) : addMinutesToHm(st, 60);
+    let draft = {};
+    if (key === "title") draft = { title: m.title || "" };
+    else if (key === "time") draft = { date, start: st, end: et };
+    else if (key === "location") draft = { location: m.location || "" };
+    else if (key === "status") draft = { status: m.status || "planned" };
+    else if (key === "attendees") draft = { attendees: [...(m.attendees || [])] };
+    else if (key === "decisions") draft = { decisions: m.decisions || "" };
+    else if (key === "minutes") draft = { minutes: m.minutes || "" };
+    else return;
+    state.meetingInlineEdit = { id: m.id, key, draft };
+    render();
+  };
+  const saveMeetingInline = async (m) => {
+    const ed = state.meetingInlineEdit;
+    if (!ed || ed.id !== m.id) return;
+    const d = ed.draft || {};
+    const patch = {};
+    if (ed.key === "title") {
+      const title = String(d.title || "").trim();
+      if (!title) throw new Error("会议名称不能为空");
+      patch.title = title;
+    } else if (ed.key === "time") {
+      const date = String(d.date || m.date || todayYmd());
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("日期格式不正确");
+      const startHm = String(d.start || "21:00");
+      patch.date = date; patch.start = isoOf(date, startHm); patch.end = isoOf(date, String(d.end || addMinutesToHm(startHm, 60)));
+    } else if (ed.key === "location") patch.location = String(d.location || "").trim();
+    else if (ed.key === "status") patch.status = String(d.status || "planned");
+    else if (ed.key === "attendees") patch.attendees = [...(d.attendees || [])];
+    else if (ed.key === "decisions") patch.decisions = String(d.decisions || "");
+    else if (ed.key === "minutes") patch.minutes = String(d.minutes || "");
+    else return;
+    state.meetingInlineEdit = null;
+    await patchMeeting(m, patch, "班委会信息已更新，OneTHU 日程会自动同步显示");
+  };
+  const addMeetingAgenda = async (m) => {
+    const title = String(state.meetingAgendaDraft || "").trim();
+    if (!title) return;
+    state.meetingAgendaDraft = "";
+    const agenda = [...(m.agenda || [])].map((x) => (typeof x === "string" ? { title: x, done: false } : { ...x }));
+    agenda.push({ title, done: false });
+    await patchMeeting(m, { agenda }, "议题已添加");
+  };
+  const saveMeetingAgendaEdit = async (m) => {
+    const ed = state.meetingAgendaEdit;
+    if (!ed || ed.id !== m.id) return;
+    const title = String(ed.text || "").trim();
+    if (!title) throw new Error("议题内容不能为空");
+    const agenda = [...(m.agenda || [])].map((x, i) => {
+      const item = typeof x === "string" ? { title: x, done: false } : { ...x };
+      if (i === ed.idx) item.title = title;
+      return item;
+    });
+    state.meetingAgendaEdit = null;
+    await patchMeeting(m, { agenda }, "议题已更新");
+  };
+  const toggleMeetingAgenda = async (m, idx) => {
+    const agenda = [...(m.agenda || [])].map((x, i) => {
+      const item = typeof x === "string" ? { title: x, done: false } : { ...x };
+      if (i === idx) item.done = !item.done;
+      return item;
+    });
+    await patchMeeting(m, { agenda }, null);
+  };
+  const removeMeetingAgenda = async (m, idx) => {
+    const agenda = [...(m.agenda || [])].filter((_, i) => i !== idx).map((x) => (typeof x === "string" ? { title: x, done: false } : { ...x }));
+    await patchMeeting(m, { agenda }, "议题已删除");
+  };
+  const saveMeetingActionEdit = async (m) => {
+    const ed = state.meetingActionEdit;
+    if (!ed || ed.id !== m.id) return;
+    const text = String(ed.text || "").trim();
+    if (!text) throw new Error("行动项内容不能为空");
+    const actionItems = [...(m.actionItems || [])].map((a) => ({ ...a }));
+    const item = { text, assignee: String(ed.assignee || "").trim(), due: String(ed.due || "").trim(), taskId: null };
+    if (ed.idx === null || ed.idx === undefined || ed.idx < 0) actionItems.push(item);
+    else actionItems[ed.idx] = { ...(actionItems[ed.idx] || {}), ...item, taskId: actionItems[ed.idx]?.taskId || null };
+    state.meetingActionEdit = null;
+    await patchMeeting(m, { actionItems }, "行动项已保存");
+  };
+  const removeMeetingAction = async (m, idx) => {
+    const actionItems = [...(m.actionItems || [])].filter((_, i) => i !== idx).map((a) => ({ ...a }));
+    await patchMeeting(m, { actionItems }, "行动项已删除");
   };
   const removeMeeting = async (item) => {
     if (!can("meeting.manage")) throw new Error("当前身份没有管理会议权限");
@@ -1973,15 +2095,7 @@ export default async function activate(ctx) {
       await writeRecord("tasks", `task-${taskId}.json`, JSON.stringify(task, null, 2));
       a.taskId = taskId;
     }
-    const obj = {
-      id: meeting.id, title: meeting.title, termId: state.data?.classInfo?.currentTermId || "", date: meeting.date,
-      attendees: meeting.attendees || [], agenda: meeting.agenda || [], actionItems: updated, minutes: meeting.minutes || "",
-      revision: (Number(meeting.revision) || 0) + 1,
-    };
-    if (!(await ensureNoConflict(`meetings/${meeting.file}`, meeting))) return;
-    await writeRecord("meetings", meeting.file, JSON.stringify(obj, null, 2));
-    state.notice = "行动项已转为班务任务";
-    await reload();
+    await patchMeeting(meeting, { actionItems: updated }, "行动项已转为班务任务");
   };
 
   /* ---------- 问卷 ---------- */
@@ -3108,27 +3222,201 @@ export default async function activate(ctx) {
     render();
   };
 
-  const renderMeetings = () => section("班委会", state.data.meetings, (m) => h("article", { class: "ca-card" },
-    h("div", { class: "ca-card-head" },
-      h("h3", { class: "ca-card-title", text: m.title }),
-      h("span", { class: "ca-tag", text: fmtDate(m.date) }),
-      h("div", { class: "ca-card-actions" },
-        can("meeting.manage") ? btn("编辑", () => void run(() => editMeeting(m)), { small: true }) : null,
-        can("meeting.manage") ? btn("删除", () => void run(() => removeMeeting(m)), { small: true, danger: true }) : null,
+  const renderMeetingDetail = (m) => {
+    const canManage = can("meeting.manage");
+    const statusLabel = m.status === "held" ? "已召开" : m.status === "cancelled" ? "已取消" : "筹备中";
+    const ed = state.meetingInlineEdit && state.meetingInlineEdit.id === m.id ? state.meetingInlineEdit : null;
+    const d = ed?.draft || {};
+    const updateDraft = (patch) => { if (state.meetingInlineEdit) state.meetingInlineEdit.draft = { ...state.meetingInlineEdit.draft, ...patch }; };
+    const ops = h("div", { class: "ca-inline-ops" },
+      btn("保存", () => void run(() => saveMeetingInline(m)), { small: true, primary: true }),
+      btn("取消", () => { state.meetingInlineEdit = null; render(); }, { small: true }),
+    );
+    const date = m.date || (m.start ? String(m.start).slice(0, 10) : todayYmd());
+    const st = m.start && String(m.start).includes("T") ? String(m.start).slice(11, 16) : "21:00";
+    const et = m.end && String(m.end).includes("T") ? String(m.end).slice(11, 16) : addMinutesToHm(st, 60);
+    const timeText = m.start ? `${fmtDateTime(m.start)}${m.end ? " – " + (String(m.end).slice(0, 10) === String(m.start).slice(0, 10) ? String(m.end).slice(11, 16) : fmtDateTime(m.end)) : ""}` : fmtDate(m.date);
+    const basicItems = [
+      { key: "title", label: "会议名称", value: m.title || "—" },
+      { key: "time", label: "时间", value: timeText },
+      { key: "location", label: "地点", value: m.location || "—" },
+      { key: "status", label: "状态", value: statusLabel },
+      { key: "attendees", label: "参会人", value: m.attendees?.length ? m.attendees.join("、") : "未填写" },
+      { key: "schedule", label: "日程识别", value: "自动同步到 OneTHU 班委日程（仅班委可见）", readonly: true },
+    ];
+    const renderBasicEditor = (key) => {
+      if (key === "title") return h("div", { class: "ca-inline-edit" },
+        h("input", { class: "ca-inp", autofocus: "autofocus", value: d.title || "", oninput: (ev) => updateDraft({ title: ev.target.value }), onkeydown: (ev) => { if (ev.key === "Enter") void run(() => saveMeetingInline(m)); if (ev.key === "Escape") { state.meetingInlineEdit = null; render(); } } }),
+        ops);
+      if (key === "time") return h("div", { class: "ca-inline-edit" },
+        h("input", { class: "ca-inp", type: "date", value: d.date || "", onchange: (ev) => updateDraft({ date: ev.target.value }) }),
+        h("input", { class: "ca-inp", type: "time", value: d.start || "", onchange: (ev) => updateDraft({ start: ev.target.value }) }),
+        h("span", { class: "ca-sub", text: "至" }),
+        h("input", { class: "ca-inp", type: "time", value: d.end || "", onchange: (ev) => updateDraft({ end: ev.target.value }) }),
+        ops);
+      if (key === "location") return h("div", { class: "ca-inline-edit" },
+        h("input", { class: "ca-inp", autofocus: "autofocus", placeholder: "地点", value: d.location || "", oninput: (ev) => updateDraft({ location: ev.target.value }), onkeydown: (ev) => { if (ev.key === "Enter") void run(() => saveMeetingInline(m)); if (ev.key === "Escape") { state.meetingInlineEdit = null; render(); } } }),
+        ops);
+      if (key === "status") return h("div", { class: "ca-inline-edit" },
+        h("select", { class: "ca-inp", onchange: (ev) => { updateDraft({ status: ev.target.value }); render(); } },
+          [["planned", "筹备中"], ["held", "已召开"], ["cancelled", "已取消"]].map(([v, l]) => h("option", { value: v, selected: String(d.status) === v, text: l })),
+        ), ops);
+      if (key === "attendees") return h("div", { class: "ca-inline-edit" },
+        h("div", { class: "ca-inline-chips" }, (state.data?.members || []).map((mem) => {
+          const name = mem.displayName || mem.id;
+          const active = (d.attendees || []).includes(name);
+          return h("button", {
+            type: "button", class: `ca-filter-chip${active ? " is-active" : ""}`,
+            onclick: () => {
+              const cur = d.attendees || [];
+              updateDraft({ attendees: active ? cur.filter((x) => x !== name) : [...cur, name] });
+              render();
+            },
+            text: name,
+          });
+        })),
+        ops);
+      return null;
+    };
+    const agenda = (m.agenda || []).map((x, i) => ({ title: typeof x === "string" ? x : String(x?.title || ""), done: x?.done === true, idx: i }));
+    const agendaEdit = state.meetingAgendaEdit && state.meetingAgendaEdit.id === m.id ? state.meetingAgendaEdit : null;
+    const actions = (m.actionItems || []).map((a, i) => ({ text: a.text || "", assignee: a.assignee || "", due: a.due || "", taskId: a.taskId || null, idx: i }));
+    const actionEdit = state.meetingActionEdit && state.meetingActionEdit.id === m.id ? state.meetingActionEdit : null;
+    const actionForm = actionEdit ? h("div", { class: "ca-action-form" },
+      h("input", { class: "ca-inp", autofocus: "autofocus", placeholder: "行动项内容", value: actionEdit.text || "", oninput: (ev) => { state.meetingActionEdit.text = ev.target.value; } }),
+      h("input", { class: "ca-inp", placeholder: "负责人", value: actionEdit.assignee || "", oninput: (ev) => { state.meetingActionEdit.assignee = ev.target.value; } }),
+      h("input", { class: "ca-inp", type: "date", value: actionEdit.due || "", onchange: (ev) => { state.meetingActionEdit.due = ev.target.value; } }),
+      h("div", { class: "ca-inline-ops" },
+        btn("保存", () => void run(() => saveMeetingActionEdit(m)), { small: true, primary: true }),
+        btn("取消", () => { state.meetingActionEdit = null; render(); }, { small: true }),
       ),
-    ),
-    h("span", { class: "ca-tag", text: m.status === "held" ? "已召开" : m.status === "cancelled" ? "已取消" : "筹备中" }),
-    h("div", { class: "ca-sub", text: [m.start ? fmtDateTime(m.start) : fmtDate(m.date), m.location].filter(Boolean).join(" · ") }),
-    h("div", { class: "ca-sub", text: "自动出现在班委成员的 OneTHU 日程中（仅班委/班长/辅导员可见）" }),
-    m.attendees?.length ? h("div", { class: "ca-sub", text: `参会：${m.attendees.join("、")}` }) : null,
-    m.agenda?.length ? h("div", { class: "ca-body", text: `议程：\n${m.agenda.map((x, i) => `${i + 1}. ${x.title || x}`).join("\n")}` }) : null,
-    m.actionItems?.length ? h("div", { class: "ca-body", text: `行动项：\n${m.actionItems.map((x, i) => `${i + 1}. ${x.text}${x.assignee ? `（${x.assignee}${x.due ? ` · ${x.due}` : ""}）` : ""}${x.taskId ? " [已转任务]" : ""}`).join("\n")}` }) : null,
-    m.decisions ? h("div", { class: "ca-body", text: `决议：\n${m.decisions}` }) : null,
-    m.actionItems?.some((x) => x && x.text && !x.taskId) && can("task.manage")
-      ? h("div", { class: "ca-row" }, btn("行动项转任务", () => void run(() => meetingActionsToTasks(m)), { small: true, primary: true }))
-      : null,
-    m.minutes ? h("div", { class: "ca-body", text: `纪要：\n${m.minutes}` }) : null,
-  ), { empty: "暂无班委会", action: can("meeting.manage") ? btn("新建班委会", () => void run(() => editMeeting(null)), { primary: true }) : null });
+    ) : null;
+    const textSection = (key, label, value, placeholder) => {
+      const editing = ed && ed.key === key;
+      return h("article", { class: "ca-card" },
+        h("div", { class: "ca-card-head" },
+          h("h3", { class: "ca-card-title", text: label }),
+          canManage ? h("div", { class: "ca-card-actions" }, editing ? null : btn("编辑", () => startMeetingInline(m, key), { small: true })) : null,
+        ),
+        editing ? h("div", { class: "ca-inline-full" },
+          h("textarea", { class: "ca-textarea", rows: 6, value: d[key] || "", oninput: (ev) => updateDraft({ [key]: ev.target.value }) }),
+          ops,
+        ) : value ? h("div", { class: "ca-body", text: value }) : h("div", { class: "ca-sub", text: placeholder }),
+      );
+    };
+    return h("div", {},
+      h("div", { class: "ca-row" },
+        btn("← 返回班委会列表", () => { state.meetingDetailId = ""; state.meetingInlineEdit = null; state.meetingAgendaEdit = null; state.meetingActionEdit = null; render(); }, { small: true }),
+      ),
+      h("article", { class: "ca-card" },
+        h("div", { class: "ca-card-head" },
+          h("h3", { class: "ca-card-title", text: m.title }),
+          h("span", { class: "ca-tag", text: statusLabel }),
+          h("div", { class: "ca-card-actions" },
+            canManage ? btn("删除", () => void run(() => removeMeeting(m)), { small: true, danger: true }) : null,
+          ),
+        ),
+        h("div", { class: "ca-sub", text: [fmtDateTime(m.start), m.location ? `地点：${m.location}` : ""].filter(Boolean).join(" · ") }),
+        h("div", { class: "ca-sub", text: "自动出现在班委成员的 OneTHU 日程中（仅班委/班长/辅导员可见）" }),
+      ),
+      h("article", { class: "ca-card" },
+        h("div", { class: "ca-card-head" },
+          h("h3", { class: "ca-card-title", text: "基本信息" }),
+          canManage ? h("span", { class: "ca-sub", text: "点击条目旁的小铅笔即可编辑" }) : null,
+        ),
+        h("div", { class: "ca-info-grid" }, basicItems.map((item) => {
+          const editing = ed && ed.key === item.key;
+          return h("div", { class: "ca-info-item" },
+            h("div", { class: "ca-info-head" },
+              h("span", { class: "ca-info-k", text: item.label }),
+              (canManage && !item.readonly) ? h("button", { class: "ca-icon-btn", type: "button", title: `编辑${item.label}`, "aria-label": `编辑${item.label}`, onclick: () => startMeetingInline(m, item.key), text: "✎" }) : null,
+            ),
+            editing ? renderBasicEditor(item.key) : h("span", { class: "ca-info-v", text: String(item.value || "—") }),
+          );
+        })),
+      ),
+      h("article", { class: "ca-card ca-meeting-agenda" },
+        h("div", { class: "ca-card-head" },
+          h("h3", { class: "ca-card-title", text: "议题" }),
+          h("span", { class: "ca-count", text: String(agenda.length) }),
+        ),
+        agenda.length ? agenda.map((it) => {
+          const editing = agendaEdit && agendaEdit.idx === it.idx;
+          if (editing) return h("div", { class: "ca-agenda-row ca-agenda-editing" },
+            h("input", { class: "ca-inp", autofocus: "autofocus", value: agendaEdit.text || "", oninput: (ev) => { state.meetingAgendaEdit.text = ev.target.value; }, onkeydown: (ev) => { if (ev.key === "Enter") void run(() => saveMeetingAgendaEdit(m)); if (ev.key === "Escape") { state.meetingAgendaEdit = null; render(); } } }),
+            h("div", { class: "ca-inline-ops" },
+              btn("保存", () => void run(() => saveMeetingAgendaEdit(m)), { small: true, primary: true }),
+              btn("取消", () => { state.meetingAgendaEdit = null; render(); }, { small: true }),
+            ),
+          );
+          return h("div", { class: "ca-agenda-row" },
+            h("label", { class: "ca-agenda-check" },
+              h("input", { type: "checkbox", checked: it.done, disabled: !canManage, onchange: () => { if (canManage) void run(() => toggleMeetingAgenda(m, it.idx)); } }),
+              h("span", { class: `ca-agenda-text${it.done ? " is-done" : ""}`, text: it.title }),
+            ),
+            canManage ? h("div", { class: "ca-card-actions" },
+              h("button", { class: "ca-icon-btn", type: "button", title: "编辑议题", onclick: () => { state.meetingAgendaEdit = { id: m.id, idx: it.idx, text: it.title }; render(); }, text: "✎" }),
+              h("button", { class: "ca-icon-btn", type: "button", title: "删除议题", onclick: () => void run(() => removeMeetingAgenda(m, it.idx)), text: "×" }),
+            ) : null,
+          );
+        }) : h("div", { class: "ca-sub", text: "还没有议题，添加第一条议题吧" }),
+        canManage ? h("div", { class: "ca-agenda-add" },
+          h("input", { class: "ca-inp", placeholder: "输入议题后按回车添加", value: state.meetingAgendaDraft || "", oninput: (ev) => { state.meetingAgendaDraft = ev.target.value; }, onkeydown: (ev) => { if (ev.key === "Enter") { ev.preventDefault(); void run(() => addMeetingAgenda(m)); } } }),
+          btn("添加议题", () => void run(() => addMeetingAgenda(m)), { small: true, primary: true }),
+        ) : null,
+      ),
+      h("details", { class: "ca-details ca-activity-more" },
+        h("summary", {},
+          h("span", { text: "更多内容（行动项 / 决议 / 纪要）" }),
+          h("span", { class: "ca-tag", text: `行动项 ${actions.length}` }),
+        ),
+        h("div", { class: "ca-activity-more-body" },
+          h("article", { class: "ca-card" },
+            h("div", { class: "ca-card-head" },
+              h("h3", { class: "ca-card-title", text: "行动项" }),
+              canManage ? h("div", { class: "ca-card-actions" }, btn(actionEdit ? "取消" : "新增行动项", () => { if (actionEdit) state.meetingActionEdit = null; else state.meetingActionEdit = { id: m.id, idx: null, text: "", assignee: "", due: "" }; render(); }, { small: true })) : null,
+            ),
+            actions.length ? actions.map((a) => h("div", { class: "ca-agenda-row" },
+              h("span", { class: "ca-agenda-text", text: `${a.text}${a.assignee ? `（${a.assignee}${a.due ? ` · ${a.due}` : ""}）` : a.due ? `（截止 ${a.due}）` : ""}${a.taskId ? " [已转任务]" : ""}` }),
+              canManage ? h("div", { class: "ca-card-actions" },
+                h("button", { class: "ca-icon-btn", type: "button", title: "编辑行动项", onclick: () => { state.meetingActionEdit = { id: m.id, idx: a.idx, text: a.text, assignee: a.assignee, due: a.due }; render(); }, text: "✎" }),
+                h("button", { class: "ca-icon-btn", type: "button", title: "删除行动项", onclick: () => void run(() => removeMeetingAction(m, a.idx)), text: "×" }),
+              ) : null,
+            )) : h("div", { class: "ca-sub", text: "暂无行动项" }),
+            actionForm,
+            actions.some((a) => a.text && !a.taskId) && can("task.manage")
+              ? h("div", { class: "ca-row" }, btn("行动项转任务", () => void run(() => meetingActionsToTasks(m)), { small: true, primary: true }))
+              : null,
+          ),
+          textSection("decisions", "决议", m.decisions, "待补充：会议形成的决议或需要落实的事项"),
+          textSection("minutes", "会议纪要", m.minutes, "待补充：会议纪要（Markdown）"),
+        ),
+      ),
+    );
+  };
+
+  const renderMeetings = () => {
+    const detail = state.meetingDetailId ? (state.data.meetings || []).find((x) => x.id === state.meetingDetailId) : null;
+    if (detail) return renderMeetingDetail(detail);
+    return section("班委会", state.data.meetings, (m) => {
+      const statusLabel = m.status === "held" ? "已召开" : m.status === "cancelled" ? "已取消" : "筹备中";
+      const agenda = (m.agenda || []).map((x) => ({ title: typeof x === "string" ? x : x.title, done: x?.done === true }));
+      return h("article", { class: "ca-card" },
+        h("div", { class: "ca-card-head" },
+          h("h3", { class: "ca-card-title", text: m.title }),
+          h("span", { class: "ca-tag", text: fmtDate(m.date) }),
+          h("span", { class: "ca-tag", text: statusLabel }),
+          h("div", { class: "ca-card-actions" },
+            btn("详情", () => { state.meetingDetailId = m.id; state.meetingInlineEdit = null; state.meetingAgendaDraft = ""; state.meetingAgendaEdit = null; state.meetingActionEdit = null; render(); }, { small: true, primary: true }),
+            can("meeting.manage") ? btn("删除", () => void run(() => removeMeeting(m)), { small: true, danger: true }) : null,
+          ),
+        ),
+        h("div", { class: "ca-sub", text: [m.start ? fmtDateTime(m.start) : fmtDate(m.date), m.location].filter(Boolean).join(" · ") }),
+        h("div", { class: "ca-sub", text: "自动出现在班委成员的 OneTHU 日程中（仅班委/班长/辅导员可见）" }),
+        agenda.length ? h("div", { class: "ca-body", text: `议题：\n${agenda.slice(0, 5).map((x, i) => `${i + 1}. ${x.title}${x.done ? "（已完成）" : ""}`).join("\n")}${agenda.length > 5 ? `\n… 共 ${agenda.length} 项` : ""}` }) : h("div", { class: "ca-sub", text: "暂无议题" }),
+      );
+    }, { empty: "暂无班委会", action: can("meeting.manage") ? btn("新建班委会", () => void run(() => editMeeting(null)), { primary: true }) : null });
+  };
 
   const renderSurveys = () => section("问卷 / 报名链接", state.data.surveys, (s) => h("article", { class: "ca-card" },
     h("div", { class: "ca-card-head" },
