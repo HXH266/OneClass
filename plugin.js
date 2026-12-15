@@ -1,7 +1,7 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "OneClass",
-  version: "0.4.9",
+  version: "0.4.10",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
@@ -1848,6 +1848,7 @@ export default async function activate(ctx) {
     albumLoading: false,
     albumError: "",
     albumPhotos: [],
+    albumPhotoErrors: [],
     albumPhotosOpen: false,
     activityDetailId: null,
     calendarView: "week",
@@ -3430,7 +3431,7 @@ export default async function activate(ctx) {
       state.preview = { name: entry.name, mode: "image", content: "", dataUrl: "" };
       render();
       try {
-        const b64 = await api.cloud.readBase64(binding.repoId, joinRoot(binding.rootPath, `materials${path}`), 5 * 1024 * 1024);
+        const b64 = await api.cloud.readBase64(binding.repoId, joinRoot(binding.rootPath, `materials${path}`), ALBUM_IMAGE_MAX_BYTES);
         const mime = imageMimeOfName(entry.name);
         state.preview = { name: entry.name, mode: "image", content: "", dataUrl: `data:image/${mime};base64,${b64}` };
       } catch (e) {
@@ -3528,19 +3529,46 @@ export default async function activate(ctx) {
     if (okNames.length) await openMaterials(state.materialsPath);
   };
 
+  const ALBUM_IMAGE_MAX_BYTES = 20 * 1024 * 1024;
   const albumFolderOf = (activity) => activity?.albumFolder || `albums/${activity?.id || "unknown"}`;
+  const shrinkDataUrl = async (dataUrl, maxW = 640, quality = 0.78) => {
+    if (!dataUrl || typeof Image === "undefined" || typeof document === "undefined") return dataUrl;
+    try {
+      const img = await new Promise((resolve, reject) => {
+        const im = new Image();
+        im.onload = () => resolve(im);
+        im.onerror = () => reject(new Error("image decode failed"));
+        im.src = dataUrl;
+      });
+      const w = img.naturalWidth || img.width;
+      const h = img.naturalHeight || img.height;
+      if (!w || !h) return dataUrl;
+      const scale = Math.min(1, maxW / Math.max(w, h));
+      const cv = document.createElement("canvas");
+      cv.width = Math.max(1, Math.round(w * scale));
+      cv.height = Math.max(1, Math.round(h * scale));
+      const ctx = cv.getContext("2d");
+      if (!ctx) return dataUrl;
+      ctx.drawImage(img, 0, 0, cv.width, cv.height);
+      const out = cv.toDataURL("image/jpeg", quality);
+      return out && out.length < dataUrl.length ? out : dataUrl;
+    } catch { return dataUrl; }
+  };
   const isImageName = (name) => /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(String(name || ""));
   const fetchAlbumPhotos = async (activity, entries) => {
     const images = (entries || []).filter((e) => e.kind === "file" && isImageName(e.name)).slice(0, 40);
     const photos = [];
+    const errors = [];
     for (const e of images) {
       try {
-        const b64 = await api.cloud.readBase64(binding.repoId, joinRoot(binding.rootPath, `${albumFolderOf(activity)}/${e.name}`), 5 * 1024 * 1024);
+        const b64 = await api.cloud.readBase64(binding.repoId, joinRoot(binding.rootPath, `${albumFolderOf(activity)}/${e.name}`), ALBUM_IMAGE_MAX_BYTES);
         const mime = imageMimeOfName(e.name);
         photos.push({ name: e.name, dataUrl: `data:image/${mime};base64,${b64}` });
-      } catch { /* 单张读取失败忽略 */ }
+      } catch (err) {
+        errors.push(`${e.name}：${friendlyError(err)}`);
+      }
     }
-    return photos;
+    return { photos, errors };
   };
   const albumCoverKeyOf = (albums) => (albums || []).map((a) => `${a.id}:${a.updatedAt || a.date || ""}`).join("|");
   const loadAlbumCovers = async (albums, key) => {
@@ -3552,9 +3580,9 @@ export default async function activate(ctx) {
         let cover = "";
         if (images.length && typeof api.cloud.readBase64 === "function") {
           try {
-            const b64 = await api.cloud.readBase64(binding.repoId, joinRoot(binding.rootPath, `${albumFolderOf(al)}/${images[0].name}`), 5 * 1024 * 1024);
+            const b64 = await api.cloud.readBase64(binding.repoId, joinRoot(binding.rootPath, `${albumFolderOf(al)}/${images[0].name}`), ALBUM_IMAGE_MAX_BYTES);
             const mime = imageMimeOfName(images[0].name);
-            cover = `data:image/${mime};base64,${b64}`;
+            cover = await shrinkDataUrl(`data:image/${mime};base64,${b64}`, 640, 0.78);
           } catch { /* 封面读取失败忽略 */ }
         }
         out[al.id] = { cover, count: images.length, total: entries.filter((e) => e.name !== "album.json").length };
@@ -3569,6 +3597,7 @@ export default async function activate(ctx) {
     if (!activity) return;
     state.albumOpen = activity.id;
     state.albumPhotos = [];
+    state.albumPhotoErrors = [];
     state.albumPhotosOpen = false;
     state.albumPreview = null;
     state.albumZoom = false;
@@ -3581,7 +3610,9 @@ export default async function activate(ctx) {
         .filter((e) => e.name !== "album.json");
       state.albumEntries = entries;
       if (entries.some((e) => e.kind === "file" && isImageName(e.name)) && typeof api.cloud.readBase64 === "function") {
-        state.albumPhotos = await fetchAlbumPhotos(activity, entries);
+        const res = await fetchAlbumPhotos(activity, entries);
+        state.albumPhotos = res.photos;
+        state.albumPhotoErrors = res.errors;
         state.albumPhotosOpen = true;
       }
     } catch (e) {
@@ -3626,7 +3657,9 @@ export default async function activate(ctx) {
     render();
     try {
       const entries = await api.cloud.list(binding.repoId, joinRoot(binding.rootPath, albumFolderOf(activity)));
-      state.albumPhotos = await fetchAlbumPhotos(activity, entries);
+      const res = await fetchAlbumPhotos(activity, entries);
+      state.albumPhotos = res.photos;
+      state.albumPhotoErrors = res.errors;
     } catch (e) { state.error = friendlyError(e); }
     finally { state.albumLoading = false; render(); }
   };
@@ -4917,7 +4950,7 @@ export default async function activate(ctx) {
           h("span", { class: "ca-masonry-name", text: e.name }),
         );
       })) : null,
-      images.length && state.albumPhotosOpen && !state.albumPhotos.length && !state.albumLoading ? h("div", { class: "ca-sub", text: "图片读取失败或格式不支持，可下载原文件查看" }) : null,
+      (state.albumPhotoErrors || []).length ? h("div", { class: "ca-banner ca-warn", text: `有 ${state.albumPhotoErrors.length} 张图片读取失败：${excerpt(state.albumPhotoErrors[0], 160)}（可下载原文件查看）` }) : null,
       others.length ? h("div", { class: "ca-album-files" }, others.map((e) => h("div", { class: "ca-file-row", key: e.name },
         h("span", { class: "ca-file-btn", text: `📄 ${e.name}${e.size ? `（${fmtSize(e.size)}）` : ""}` }),
         btn("下载", () => void downloadAlbumFile(activity, e), { small: true }),
@@ -5525,7 +5558,7 @@ export default async function activate(ctx) {
     return h("div", { class: "ca-album-detail" },
       h("div", { class: "ca-gallery-head ca-album-detail-head" },
         h("div", { class: "ca-album-detail-titlewrap" },
-          h("button", { type: "button", class: "ca-btn ca-small ca-gallery-back", onclick: () => { state.albumOpen = null; state.albumEntries = []; state.albumPhotos = []; state.albumPhotosOpen = false; state.albumPreview = null; state.albumZoom = false; render(); }, text: "← 返回画廊" }),
+          h("button", { type: "button", class: "ca-btn ca-small ca-gallery-back", onclick: () => { state.albumOpen = null; state.albumEntries = []; state.albumPhotos = []; state.albumPhotoErrors = []; state.albumPhotosOpen = false; state.albumPreview = null; state.albumZoom = false; render(); }, text: "← 返回画廊" }),
           h("h2", { class: "ca-gallery-title-big", text: album.title }),
           h("div", { class: "ca-sub", text: [album.date ? fmtDate(album.date) : "", `${imageCount} 张照片`, linked ? "活动相册" : "独立相册"].filter(Boolean).join(" · ") }),
         ),
