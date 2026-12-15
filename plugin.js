@@ -1,7 +1,7 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "班务",
-  version: "0.3.19",
+  version: "0.3.20",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
@@ -78,10 +78,6 @@ const CSS = `
   --ca-soft-bg: var(--surface-2, #fcfcfb);
   --ca-card-border: var(--border-soft, rgba(33, 33, 32, .12));
   --ca-card-shadow: 0 1px 2px rgba(33, 33, 32, .04), 0 4px 12px rgba(33, 33, 32, .03);
-  --ca-page-bg: #f6f1e3;
-  --ca-page-bg: color-mix(in srgb, var(--bg, #f7f7f5) 88%, #f1c75b 12%);
-  background: var(--ca-page-bg, #f6f1e3);
-  min-height: 100%;
   padding: 18px 20px 28px; color: var(--text-1, #1f2328); font-size: 14px; line-height: 1.55; box-sizing: border-box;
 }
 [data-plg="onethu.class-affairs"] .ca-root * { box-sizing: border-box; }
