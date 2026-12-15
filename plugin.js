@@ -1,7 +1,7 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "班务",
-  version: "0.3.27",
+  version: "0.3.28",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
@@ -94,13 +94,13 @@ const CSS = `
 [data-plg="onethu.class-affairs"] .ca-btn.ca-primary { background: var(--primary, #1f6feb); border-color: var(--primary, #1f6feb); color: var(--on-primary, #fff); }
 [data-plg="onethu.class-affairs"] .ca-btn.ca-small { padding: 3px 8px; font-size: 12px; border-radius: 6px; }
 [data-plg="onethu.class-affairs"] .ca-btn.ca-danger { border-color: var(--red, #d1242f); color: var(--red, #b42318); }
-[data-plg="onethu.class-affairs"] .ca-nav { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--border-soft, #e5e7eb); }
+[data-plg="onethu.class-affairs"] .ca-nav { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 14px; padding: 6px; border: 1px solid var(--ca-card-border, var(--border-soft, #e5e7eb)); border-radius: 12px; background: var(--ca-card-bg, var(--surface, #fff)); box-shadow: var(--ca-card-shadow, none); }
 [data-plg="onethu.class-affairs"] .ca-nav-btn {
-  appearance: none; border: 1px solid transparent; background: transparent; color: var(--text-2, #57606a);
-  border-radius: 999px; padding: 5px 12px; font-size: 13px; cursor: pointer;
+  appearance: none; border: 1px solid transparent; background: transparent; color: var(--text-1, #212120);
+  border-radius: 8px; padding: 6px 13px; font-size: 13.5px; font-weight: 500; cursor: pointer;
 }
 [data-plg="onethu.class-affairs"] .ca-nav-btn:hover { background: var(--hover, rgba(127,127,127,.10)); }
-[data-plg="onethu.class-affairs"] .ca-nav-btn.is-active { background: var(--primary, #1f6feb); color: var(--on-primary, #fff); }
+[data-plg="onethu.class-affairs"] .ca-nav-btn.is-active { background: var(--primary, #1f6feb); border-color: var(--primary, #1f6feb); color: var(--on-primary, #fff); font-weight: 600; }
 [data-plg="onethu.class-affairs"] .ca-banner { border: 1px solid var(--border, #d0d7de); background: var(--surface-2, #f6f8fa); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; white-space: pre-wrap; }
 [data-plg="onethu.class-affairs"] .ca-banner.ca-error { border-color: var(--red, #d1242f); color: var(--red, #b42318); background: var(--red-soft, rgba(209,36,47,.06)); }
 [data-plg="onethu.class-affairs"] .ca-banner.ca-warn { border-color: var(--amber, #9a6700); color: var(--amber, #7a4b00); background: var(--amber-soft, rgba(154,103,0,.06)); }
@@ -2486,7 +2486,6 @@ export default async function activate(ctx) {
     return h("div", { class: "ca-head" },
       h("div", {},
         h("div", { class: "ca-title", text: "班级" }),
-        h("div", { class: "ca-meta", text: metaParts.join(" · ") || "基于清华云盘群组资料库" }),
       ),
       h("div", { class: "ca-actions" },
         binding ? btn(state.loading ? "同步中…" : "刷新", () => void loadData(), { disabled: state.loading }) : null,

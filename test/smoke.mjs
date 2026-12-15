@@ -145,7 +145,8 @@ const click = async (label) => {
 };
 
 assert.ok(root.textContent.includes("旧公告"), "overview should show existing announcement");
-assert.ok(root.textContent.includes("班长（辅导员）"), "role should resolve");
+await click("成员与角色");
+assert.ok(root.textContent.includes("辅导员") && root.textContent.includes("班长/团支书/党课小组长"), "role should resolve");
 
 await click("公告");
 await click("发布公告");
