@@ -1,7 +1,7 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "OneClass",
-  version: "0.3.35",
+  version: "0.4.0",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
@@ -407,6 +407,1014 @@ const CSS = `
 [data-plg="onethu.class-affairs"] .ca-preview-text { margin: 0; padding: 14px 16px; overflow: auto; white-space: pre-wrap; word-break: break-word; font-size: 13px; line-height: 1.6; font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); background: var(--surface, #fff); color: var(--text-1, #212120); max-height: calc(90vh - 70px); }
 `;
 
+
+/* ═════════ OneClass 申请码 / 二维码（纯本地，零外部依赖） ═════════ */
+const OneClassQr = (() => {
+  /* qrcodegen (Project Nayuki, MIT) — embedded from the repo's bundled qrcode.react */
+/**
+ * @license QR Code generator library (TypeScript)
+ * Copyright (c) Project Nayuki.
+ * SPDX-License-Identifier: MIT
+ */
+var qrcodegen;
+((qrcodegen2) => {
+  const _QrCode = class _QrCode {
+    /*-- Constructor (low level) and fields --*/
+    // Creates a new QR Code with the given version number,
+    // error correction level, data codeword bytes, and mask number.
+    // This is a low-level API that most users should not use directly.
+    // A mid-level API is the encodeSegments() function.
+    constructor(version, errorCorrectionLevel, dataCodewords, msk) {
+      this.version = version;
+      this.errorCorrectionLevel = errorCorrectionLevel;
+      // The modules of this QR Code (false = light, true = dark).
+      // Immutable after constructor finishes. Accessed through getModule().
+      this.modules = [];
+      // Indicates function modules that are not subjected to masking. Discarded when constructor finishes.
+      this.isFunction = [];
+      if (version < _QrCode.MIN_VERSION || version > _QrCode.MAX_VERSION)
+        throw new RangeError("Version value out of range");
+      if (msk < -1 || msk > 7)
+        throw new RangeError("Mask value out of range");
+      this.size = version * 4 + 17;
+      let row = [];
+      for (let i = 0; i < this.size; i++)
+        row.push(false);
+      for (let i = 0; i < this.size; i++) {
+        this.modules.push(row.slice());
+        this.isFunction.push(row.slice());
+      }
+      this.drawFunctionPatterns();
+      const allCodewords = this.addEccAndInterleave(dataCodewords);
+      this.drawCodewords(allCodewords);
+      if (msk == -1) {
+        let minPenalty = 1e9;
+        for (let i = 0; i < 8; i++) {
+          this.applyMask(i);
+          this.drawFormatBits(i);
+          const penalty = this.getPenaltyScore();
+          if (penalty < minPenalty) {
+            msk = i;
+            minPenalty = penalty;
+          }
+          this.applyMask(i);
+        }
+      }
+      assert(0 <= msk && msk <= 7);
+      this.mask = msk;
+      this.applyMask(msk);
+      this.drawFormatBits(msk);
+      this.isFunction = [];
+    }
+    /*-- Static factory functions (high level) --*/
+    // Returns a QR Code representing the given Unicode text string at the given error correction level.
+    // As a conservative upper bound, this function is guaranteed to succeed for strings that have 738 or fewer
+    // Unicode code points (not UTF-16 code units) if the low error correction level is used. The smallest possible
+    // QR Code version is automatically chosen for the output. The ECC level of the result may be higher than the
+    // ecl argument if it can be done without increasing the version.
+    static encodeText(text, ecl) {
+      const segs = qrcodegen2.QrSegment.makeSegments(text);
+      return _QrCode.encodeSegments(segs, ecl);
+    }
+    // Returns a QR Code representing the given binary data at the given error correction level.
+    // This function always encodes using the binary segment mode, not any text mode. The maximum number of
+    // bytes allowed is 2953. The smallest possible QR Code version is automatically chosen for the output.
+    // The ECC level of the result may be higher than the ecl argument if it can be done without increasing the version.
+    static encodeBinary(data, ecl) {
+      const seg = qrcodegen2.QrSegment.makeBytes(data);
+      return _QrCode.encodeSegments([seg], ecl);
+    }
+    /*-- Static factory functions (mid level) --*/
+    // Returns a QR Code representing the given segments with the given encoding parameters.
+    // The smallest possible QR Code version within the given range is automatically
+    // chosen for the output. Iff boostEcl is true, then the ECC level of the result
+    // may be higher than the ecl argument if it can be done without increasing the
+    // version. The mask number is either between 0 to 7 (inclusive) to force that
+    // mask, or -1 to automatically choose an appropriate mask (which may be slow).
+    // This function allows the user to create a custom sequence of segments that switches
+    // between modes (such as alphanumeric and byte) to encode text in less space.
+    // This is a mid-level API; the high-level API is encodeText() and encodeBinary().
+    static encodeSegments(segs, ecl, minVersion = 1, maxVersion = 40, mask = -1, boostEcl = true) {
+      if (!(_QrCode.MIN_VERSION <= minVersion && minVersion <= maxVersion && maxVersion <= _QrCode.MAX_VERSION) || mask < -1 || mask > 7)
+        throw new RangeError("Invalid value");
+      let version;
+      let dataUsedBits;
+      for (version = minVersion; ; version++) {
+        const dataCapacityBits2 = _QrCode.getNumDataCodewords(version, ecl) * 8;
+        const usedBits = QrSegment.getTotalBits(segs, version);
+        if (usedBits <= dataCapacityBits2) {
+          dataUsedBits = usedBits;
+          break;
+        }
+        if (version >= maxVersion)
+          throw new RangeError("Data too long");
+      }
+      for (const newEcl of [_QrCode.Ecc.MEDIUM, _QrCode.Ecc.QUARTILE, _QrCode.Ecc.HIGH]) {
+        if (boostEcl && dataUsedBits <= _QrCode.getNumDataCodewords(version, newEcl) * 8)
+          ecl = newEcl;
+      }
+      let bb = [];
+      for (const seg of segs) {
+        appendBits(seg.mode.modeBits, 4, bb);
+        appendBits(seg.numChars, seg.mode.numCharCountBits(version), bb);
+        for (const b of seg.getData())
+          bb.push(b);
+      }
+      assert(bb.length == dataUsedBits);
+      const dataCapacityBits = _QrCode.getNumDataCodewords(version, ecl) * 8;
+      assert(bb.length <= dataCapacityBits);
+      appendBits(0, Math.min(4, dataCapacityBits - bb.length), bb);
+      appendBits(0, (8 - bb.length % 8) % 8, bb);
+      assert(bb.length % 8 == 0);
+      for (let padByte = 236; bb.length < dataCapacityBits; padByte ^= 236 ^ 17)
+        appendBits(padByte, 8, bb);
+      let dataCodewords = [];
+      while (dataCodewords.length * 8 < bb.length)
+        dataCodewords.push(0);
+      bb.forEach((b, i) => dataCodewords[i >>> 3] |= b << 7 - (i & 7));
+      return new _QrCode(version, ecl, dataCodewords, mask);
+    }
+    /*-- Accessor methods --*/
+    // Returns the color of the module (pixel) at the given coordinates, which is false
+    // for light or true for dark. The top left corner has the coordinates (x=0, y=0).
+    // If the given coordinates are out of bounds, then false (light) is returned.
+    getModule(x, y) {
+      return 0 <= x && x < this.size && 0 <= y && y < this.size && this.modules[y][x];
+    }
+    // Modified to expose modules for easy access
+    getModules() {
+      return this.modules;
+    }
+    /*-- Private helper methods for constructor: Drawing function modules --*/
+    // Reads this object's version field, and draws and marks all function modules.
+    drawFunctionPatterns() {
+      for (let i = 0; i < this.size; i++) {
+        this.setFunctionModule(6, i, i % 2 == 0);
+        this.setFunctionModule(i, 6, i % 2 == 0);
+      }
+      this.drawFinderPattern(3, 3);
+      this.drawFinderPattern(this.size - 4, 3);
+      this.drawFinderPattern(3, this.size - 4);
+      const alignPatPos = this.getAlignmentPatternPositions();
+      const numAlign = alignPatPos.length;
+      for (let i = 0; i < numAlign; i++) {
+        for (let j = 0; j < numAlign; j++) {
+          if (!(i == 0 && j == 0 || i == 0 && j == numAlign - 1 || i == numAlign - 1 && j == 0))
+            this.drawAlignmentPattern(alignPatPos[i], alignPatPos[j]);
+        }
+      }
+      this.drawFormatBits(0);
+      this.drawVersion();
+    }
+    // Draws two copies of the format bits (with its own error correction code)
+    // based on the given mask and this object's error correction level field.
+    drawFormatBits(mask) {
+      const data = this.errorCorrectionLevel.formatBits << 3 | mask;
+      let rem = data;
+      for (let i = 0; i < 10; i++)
+        rem = rem << 1 ^ (rem >>> 9) * 1335;
+      const bits = (data << 10 | rem) ^ 21522;
+      assert(bits >>> 15 == 0);
+      for (let i = 0; i <= 5; i++)
+        this.setFunctionModule(8, i, getBit(bits, i));
+      this.setFunctionModule(8, 7, getBit(bits, 6));
+      this.setFunctionModule(8, 8, getBit(bits, 7));
+      this.setFunctionModule(7, 8, getBit(bits, 8));
+      for (let i = 9; i < 15; i++)
+        this.setFunctionModule(14 - i, 8, getBit(bits, i));
+      for (let i = 0; i < 8; i++)
+        this.setFunctionModule(this.size - 1 - i, 8, getBit(bits, i));
+      for (let i = 8; i < 15; i++)
+        this.setFunctionModule(8, this.size - 15 + i, getBit(bits, i));
+      this.setFunctionModule(8, this.size - 8, true);
+    }
+    // Draws two copies of the version bits (with its own error correction code),
+    // based on this object's version field, iff 7 <= version <= 40.
+    drawVersion() {
+      if (this.version < 7)
+        return;
+      let rem = this.version;
+      for (let i = 0; i < 12; i++)
+        rem = rem << 1 ^ (rem >>> 11) * 7973;
+      const bits = this.version << 12 | rem;
+      assert(bits >>> 18 == 0);
+      for (let i = 0; i < 18; i++) {
+        const color = getBit(bits, i);
+        const a = this.size - 11 + i % 3;
+        const b = Math.floor(i / 3);
+        this.setFunctionModule(a, b, color);
+        this.setFunctionModule(b, a, color);
+      }
+    }
+    // Draws a 9*9 finder pattern including the border separator,
+    // with the center module at (x, y). Modules can be out of bounds.
+    drawFinderPattern(x, y) {
+      for (let dy = -4; dy <= 4; dy++) {
+        for (let dx = -4; dx <= 4; dx++) {
+          const dist = Math.max(Math.abs(dx), Math.abs(dy));
+          const xx = x + dx;
+          const yy = y + dy;
+          if (0 <= xx && xx < this.size && 0 <= yy && yy < this.size)
+            this.setFunctionModule(xx, yy, dist != 2 && dist != 4);
+        }
+      }
+    }
+    // Draws a 5*5 alignment pattern, with the center module
+    // at (x, y). All modules must be in bounds.
+    drawAlignmentPattern(x, y) {
+      for (let dy = -2; dy <= 2; dy++) {
+        for (let dx = -2; dx <= 2; dx++)
+          this.setFunctionModule(x + dx, y + dy, Math.max(Math.abs(dx), Math.abs(dy)) != 1);
+      }
+    }
+    // Sets the color of a module and marks it as a function module.
+    // Only used by the constructor. Coordinates must be in bounds.
+    setFunctionModule(x, y, isDark) {
+      this.modules[y][x] = isDark;
+      this.isFunction[y][x] = true;
+    }
+    /*-- Private helper methods for constructor: Codewords and masking --*/
+    // Returns a new byte string representing the given data with the appropriate error correction
+    // codewords appended to it, based on this object's version and error correction level.
+    addEccAndInterleave(data) {
+      const ver = this.version;
+      const ecl = this.errorCorrectionLevel;
+      if (data.length != _QrCode.getNumDataCodewords(ver, ecl))
+        throw new RangeError("Invalid argument");
+      const numBlocks = _QrCode.NUM_ERROR_CORRECTION_BLOCKS[ecl.ordinal][ver];
+      const blockEccLen = _QrCode.ECC_CODEWORDS_PER_BLOCK[ecl.ordinal][ver];
+      const rawCodewords = Math.floor(_QrCode.getNumRawDataModules(ver) / 8);
+      const numShortBlocks = numBlocks - rawCodewords % numBlocks;
+      const shortBlockLen = Math.floor(rawCodewords / numBlocks);
+      let blocks = [];
+      const rsDiv = _QrCode.reedSolomonComputeDivisor(blockEccLen);
+      for (let i = 0, k = 0; i < numBlocks; i++) {
+        let dat = data.slice(k, k + shortBlockLen - blockEccLen + (i < numShortBlocks ? 0 : 1));
+        k += dat.length;
+        const ecc = _QrCode.reedSolomonComputeRemainder(dat, rsDiv);
+        if (i < numShortBlocks)
+          dat.push(0);
+        blocks.push(dat.concat(ecc));
+      }
+      let result = [];
+      for (let i = 0; i < blocks[0].length; i++) {
+        blocks.forEach((block, j) => {
+          if (i != shortBlockLen - blockEccLen || j >= numShortBlocks)
+            result.push(block[i]);
+        });
+      }
+      assert(result.length == rawCodewords);
+      return result;
+    }
+    // Draws the given sequence of 8-bit codewords (data and error correction) onto the entire
+    // data area of this QR Code. Function modules need to be marked off before this is called.
+    drawCodewords(data) {
+      if (data.length != Math.floor(_QrCode.getNumRawDataModules(this.version) / 8))
+        throw new RangeError("Invalid argument");
+      let i = 0;
+      for (let right = this.size - 1; right >= 1; right -= 2) {
+        if (right == 6)
+          right = 5;
+        for (let vert = 0; vert < this.size; vert++) {
+          for (let j = 0; j < 2; j++) {
+            const x = right - j;
+            const upward = (right + 1 & 2) == 0;
+            const y = upward ? this.size - 1 - vert : vert;
+            if (!this.isFunction[y][x] && i < data.length * 8) {
+              this.modules[y][x] = getBit(data[i >>> 3], 7 - (i & 7));
+              i++;
+            }
+          }
+        }
+      }
+      assert(i == data.length * 8);
+    }
+    // XORs the codeword modules in this QR Code with the given mask pattern.
+    // The function modules must be marked and the codeword bits must be drawn
+    // before masking. Due to the arithmetic of XOR, calling applyMask() with
+    // the same mask value a second time will undo the mask. A final well-formed
+    // QR Code needs exactly one (not zero, two, etc.) mask applied.
+    applyMask(mask) {
+      if (mask < 0 || mask > 7)
+        throw new RangeError("Mask value out of range");
+      for (let y = 0; y < this.size; y++) {
+        for (let x = 0; x < this.size; x++) {
+          let invert;
+          switch (mask) {
+            case 0:
+              invert = (x + y) % 2 == 0;
+              break;
+            case 1:
+              invert = y % 2 == 0;
+              break;
+            case 2:
+              invert = x % 3 == 0;
+              break;
+            case 3:
+              invert = (x + y) % 3 == 0;
+              break;
+            case 4:
+              invert = (Math.floor(x / 3) + Math.floor(y / 2)) % 2 == 0;
+              break;
+            case 5:
+              invert = x * y % 2 + x * y % 3 == 0;
+              break;
+            case 6:
+              invert = (x * y % 2 + x * y % 3) % 2 == 0;
+              break;
+            case 7:
+              invert = ((x + y) % 2 + x * y % 3) % 2 == 0;
+              break;
+            default:
+              throw new Error("Unreachable");
+          }
+          if (!this.isFunction[y][x] && invert)
+            this.modules[y][x] = !this.modules[y][x];
+        }
+      }
+    }
+    // Calculates and returns the penalty score based on state of this QR Code's current modules.
+    // This is used by the automatic mask choice algorithm to find the mask pattern that yields the lowest score.
+    getPenaltyScore() {
+      let result = 0;
+      for (let y = 0; y < this.size; y++) {
+        let runColor = false;
+        let runX = 0;
+        let runHistory = [0, 0, 0, 0, 0, 0, 0];
+        for (let x = 0; x < this.size; x++) {
+          if (this.modules[y][x] == runColor) {
+            runX++;
+            if (runX == 5)
+              result += _QrCode.PENALTY_N1;
+            else if (runX > 5)
+              result++;
+          } else {
+            this.finderPenaltyAddHistory(runX, runHistory);
+            if (!runColor)
+              result += this.finderPenaltyCountPatterns(runHistory) * _QrCode.PENALTY_N3;
+            runColor = this.modules[y][x];
+            runX = 1;
+          }
+        }
+        result += this.finderPenaltyTerminateAndCount(runColor, runX, runHistory) * _QrCode.PENALTY_N3;
+      }
+      for (let x = 0; x < this.size; x++) {
+        let runColor = false;
+        let runY = 0;
+        let runHistory = [0, 0, 0, 0, 0, 0, 0];
+        for (let y = 0; y < this.size; y++) {
+          if (this.modules[y][x] == runColor) {
+            runY++;
+            if (runY == 5)
+              result += _QrCode.PENALTY_N1;
+            else if (runY > 5)
+              result++;
+          } else {
+            this.finderPenaltyAddHistory(runY, runHistory);
+            if (!runColor)
+              result += this.finderPenaltyCountPatterns(runHistory) * _QrCode.PENALTY_N3;
+            runColor = this.modules[y][x];
+            runY = 1;
+          }
+        }
+        result += this.finderPenaltyTerminateAndCount(runColor, runY, runHistory) * _QrCode.PENALTY_N3;
+      }
+      for (let y = 0; y < this.size - 1; y++) {
+        for (let x = 0; x < this.size - 1; x++) {
+          const color = this.modules[y][x];
+          if (color == this.modules[y][x + 1] && color == this.modules[y + 1][x] && color == this.modules[y + 1][x + 1])
+            result += _QrCode.PENALTY_N2;
+        }
+      }
+      let dark = 0;
+      for (const row of this.modules)
+        dark = row.reduce((sum, color) => sum + (color ? 1 : 0), dark);
+      const total = this.size * this.size;
+      const k = Math.ceil(Math.abs(dark * 20 - total * 10) / total) - 1;
+      assert(0 <= k && k <= 9);
+      result += k * _QrCode.PENALTY_N4;
+      assert(0 <= result && result <= 2568888);
+      return result;
+    }
+    /*-- Private helper functions --*/
+    // Returns an ascending list of positions of alignment patterns for this version number.
+    // Each position is in the range [0,177), and are used on both the x and y axes.
+    // This could be implemented as lookup table of 40 variable-length lists of integers.
+    getAlignmentPatternPositions() {
+      if (this.version == 1)
+        return [];
+      else {
+        const numAlign = Math.floor(this.version / 7) + 2;
+        const step = this.version == 32 ? 26 : Math.ceil((this.version * 4 + 4) / (numAlign * 2 - 2)) * 2;
+        let result = [6];
+        for (let pos = this.size - 7; result.length < numAlign; pos -= step)
+          result.splice(1, 0, pos);
+        return result;
+      }
+    }
+    // Returns the number of data bits that can be stored in a QR Code of the given version number, after
+    // all function modules are excluded. This includes remainder bits, so it might not be a multiple of 8.
+    // The result is in the range [208, 29648]. This could be implemented as a 40-entry lookup table.
+    static getNumRawDataModules(ver) {
+      if (ver < _QrCode.MIN_VERSION || ver > _QrCode.MAX_VERSION)
+        throw new RangeError("Version number out of range");
+      let result = (16 * ver + 128) * ver + 64;
+      if (ver >= 2) {
+        const numAlign = Math.floor(ver / 7) + 2;
+        result -= (25 * numAlign - 10) * numAlign - 55;
+        if (ver >= 7)
+          result -= 36;
+      }
+      assert(208 <= result && result <= 29648);
+      return result;
+    }
+    // Returns the number of 8-bit data (i.e. not error correction) codewords contained in any
+    // QR Code of the given version number and error correction level, with remainder bits discarded.
+    // This stateless pure function could be implemented as a (40*4)-cell lookup table.
+    static getNumDataCodewords(ver, ecl) {
+      return Math.floor(_QrCode.getNumRawDataModules(ver) / 8) - _QrCode.ECC_CODEWORDS_PER_BLOCK[ecl.ordinal][ver] * _QrCode.NUM_ERROR_CORRECTION_BLOCKS[ecl.ordinal][ver];
+    }
+    // Returns a Reed-Solomon ECC generator polynomial for the given degree. This could be
+    // implemented as a lookup table over all possible parameter values, instead of as an algorithm.
+    static reedSolomonComputeDivisor(degree) {
+      if (degree < 1 || degree > 255)
+        throw new RangeError("Degree out of range");
+      let result = [];
+      for (let i = 0; i < degree - 1; i++)
+        result.push(0);
+      result.push(1);
+      let root = 1;
+      for (let i = 0; i < degree; i++) {
+        for (let j = 0; j < result.length; j++) {
+          result[j] = _QrCode.reedSolomonMultiply(result[j], root);
+          if (j + 1 < result.length)
+            result[j] ^= result[j + 1];
+        }
+        root = _QrCode.reedSolomonMultiply(root, 2);
+      }
+      return result;
+    }
+    // Returns the Reed-Solomon error correction codeword for the given data and divisor polynomials.
+    static reedSolomonComputeRemainder(data, divisor) {
+      let result = divisor.map((_) => 0);
+      for (const b of data) {
+        const factor = b ^ result.shift();
+        result.push(0);
+        divisor.forEach((coef, i) => result[i] ^= _QrCode.reedSolomonMultiply(coef, factor));
+      }
+      return result;
+    }
+    // Returns the product of the two given field elements modulo GF(2^8/0x11D). The arguments and result
+    // are unsigned 8-bit integers. This could be implemented as a lookup table of 256*256 entries of uint8.
+    static reedSolomonMultiply(x, y) {
+      if (x >>> 8 != 0 || y >>> 8 != 0)
+        throw new RangeError("Byte out of range");
+      let z = 0;
+      for (let i = 7; i >= 0; i--) {
+        z = z << 1 ^ (z >>> 7) * 285;
+        z ^= (y >>> i & 1) * x;
+      }
+      assert(z >>> 8 == 0);
+      return z;
+    }
+    // Can only be called immediately after a light run is added, and
+    // returns either 0, 1, or 2. A helper function for getPenaltyScore().
+    finderPenaltyCountPatterns(runHistory) {
+      const n = runHistory[1];
+      assert(n <= this.size * 3);
+      const core = n > 0 && runHistory[2] == n && runHistory[3] == n * 3 && runHistory[4] == n && runHistory[5] == n;
+      return (core && runHistory[0] >= n * 4 && runHistory[6] >= n ? 1 : 0) + (core && runHistory[6] >= n * 4 && runHistory[0] >= n ? 1 : 0);
+    }
+    // Must be called at the end of a line (row or column) of modules. A helper function for getPenaltyScore().
+    finderPenaltyTerminateAndCount(currentRunColor, currentRunLength, runHistory) {
+      if (currentRunColor) {
+        this.finderPenaltyAddHistory(currentRunLength, runHistory);
+        currentRunLength = 0;
+      }
+      currentRunLength += this.size;
+      this.finderPenaltyAddHistory(currentRunLength, runHistory);
+      return this.finderPenaltyCountPatterns(runHistory);
+    }
+    // Pushes the given value to the front and drops the last value. A helper function for getPenaltyScore().
+    finderPenaltyAddHistory(currentRunLength, runHistory) {
+      if (runHistory[0] == 0)
+        currentRunLength += this.size;
+      runHistory.pop();
+      runHistory.unshift(currentRunLength);
+    }
+  };
+  /*-- Constants and tables --*/
+  // The minimum version number supported in the QR Code Model 2 standard.
+  _QrCode.MIN_VERSION = 1;
+  // The maximum version number supported in the QR Code Model 2 standard.
+  _QrCode.MAX_VERSION = 40;
+  // For use in getPenaltyScore(), when evaluating which mask is best.
+  _QrCode.PENALTY_N1 = 3;
+  _QrCode.PENALTY_N2 = 3;
+  _QrCode.PENALTY_N3 = 40;
+  _QrCode.PENALTY_N4 = 10;
+  _QrCode.ECC_CODEWORDS_PER_BLOCK = [
+    // Version: (note that index 0 is for padding, and is set to an illegal value)
+    //0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40    Error correction level
+    [-1, 7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30, 30, 26, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30],
+    // Low
+    [-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28],
+    // Medium
+    [-1, 13, 22, 18, 26, 18, 24, 18, 22, 20, 24, 28, 26, 24, 20, 30, 24, 28, 28, 26, 30, 28, 30, 30, 30, 30, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30],
+    // Quartile
+    [-1, 17, 28, 22, 16, 22, 28, 26, 26, 24, 28, 24, 28, 22, 24, 24, 30, 28, 28, 26, 28, 30, 24, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30]
+    // High
+  ];
+  _QrCode.NUM_ERROR_CORRECTION_BLOCKS = [
+    // Version: (note that index 0 is for padding, and is set to an illegal value)
+    //0, 1, 2, 3, 4, 5, 6, 7, 8, 9,10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40    Error correction level
+    [-1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8, 8, 9, 9, 10, 12, 12, 12, 13, 14, 15, 16, 17, 18, 19, 19, 20, 21, 22, 24, 25],
+    // Low
+    [-1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49],
+    // Medium
+    [-1, 1, 1, 2, 2, 4, 4, 6, 6, 8, 8, 8, 10, 12, 16, 12, 17, 16, 18, 21, 20, 23, 23, 25, 27, 29, 34, 34, 35, 38, 40, 43, 45, 48, 51, 53, 56, 59, 62, 65, 68],
+    // Quartile
+    [-1, 1, 1, 2, 4, 4, 4, 5, 6, 8, 8, 11, 11, 16, 16, 18, 16, 19, 21, 25, 25, 25, 34, 30, 32, 35, 37, 40, 42, 45, 48, 51, 54, 57, 60, 63, 66, 70, 74, 77, 81]
+    // High
+  ];
+  let QrCode = _QrCode;
+  qrcodegen2.QrCode = _QrCode;
+  function appendBits(val, len, bb) {
+    if (len < 0 || len > 31 || val >>> len != 0)
+      throw new RangeError("Value out of range");
+    for (let i = len - 1; i >= 0; i--)
+      bb.push(val >>> i & 1);
+  }
+  function getBit(x, i) {
+    return (x >>> i & 1) != 0;
+  }
+  function assert(cond) {
+    if (!cond)
+      throw new Error("Assertion error");
+  }
+  const _QrSegment = class _QrSegment {
+    /*-- Constructor (low level) and fields --*/
+    // Creates a new QR Code segment with the given attributes and data.
+    // The character count (numChars) must agree with the mode and the bit buffer length,
+    // but the constraint isn't checked. The given bit buffer is cloned and stored.
+    constructor(mode, numChars, bitData) {
+      this.mode = mode;
+      this.numChars = numChars;
+      this.bitData = bitData;
+      if (numChars < 0)
+        throw new RangeError("Invalid argument");
+      this.bitData = bitData.slice();
+    }
+    /*-- Static factory functions (mid level) --*/
+    // Returns a segment representing the given binary data encoded in
+    // byte mode. All input byte arrays are acceptable. Any text string
+    // can be converted to UTF-8 bytes and encoded as a byte mode segment.
+    static makeBytes(data) {
+      let bb = [];
+      for (const b of data)
+        appendBits(b, 8, bb);
+      return new _QrSegment(_QrSegment.Mode.BYTE, data.length, bb);
+    }
+    // Returns a segment representing the given string of decimal digits encoded in numeric mode.
+    static makeNumeric(digits) {
+      if (!_QrSegment.isNumeric(digits))
+        throw new RangeError("String contains non-numeric characters");
+      let bb = [];
+      for (let i = 0; i < digits.length; ) {
+        const n = Math.min(digits.length - i, 3);
+        appendBits(parseInt(digits.substring(i, i + n), 10), n * 3 + 1, bb);
+        i += n;
+      }
+      return new _QrSegment(_QrSegment.Mode.NUMERIC, digits.length, bb);
+    }
+    // Returns a segment representing the given text string encoded in alphanumeric mode.
+    // The characters allowed are: 0 to 9, A to Z (uppercase only), space,
+    // dollar, percent, asterisk, plus, hyphen, period, slash, colon.
+    static makeAlphanumeric(text) {
+      if (!_QrSegment.isAlphanumeric(text))
+        throw new RangeError("String contains unencodable characters in alphanumeric mode");
+      let bb = [];
+      let i;
+      for (i = 0; i + 2 <= text.length; i += 2) {
+        let temp = _QrSegment.ALPHANUMERIC_CHARSET.indexOf(text.charAt(i)) * 45;
+        temp += _QrSegment.ALPHANUMERIC_CHARSET.indexOf(text.charAt(i + 1));
+        appendBits(temp, 11, bb);
+      }
+      if (i < text.length)
+        appendBits(_QrSegment.ALPHANUMERIC_CHARSET.indexOf(text.charAt(i)), 6, bb);
+      return new _QrSegment(_QrSegment.Mode.ALPHANUMERIC, text.length, bb);
+    }
+    // Returns a new mutable list of zero or more segments to represent the given Unicode text string.
+    // The result may use various segment modes and switch modes to optimize the length of the bit stream.
+    static makeSegments(text) {
+      if (text == "")
+        return [];
+      else if (_QrSegment.isNumeric(text))
+        return [_QrSegment.makeNumeric(text)];
+      else if (_QrSegment.isAlphanumeric(text))
+        return [_QrSegment.makeAlphanumeric(text)];
+      else
+        return [_QrSegment.makeBytes(_QrSegment.toUtf8ByteArray(text))];
+    }
+    // Returns a segment representing an Extended Channel Interpretation
+    // (ECI) designator with the given assignment value.
+    static makeEci(assignVal) {
+      let bb = [];
+      if (assignVal < 0)
+        throw new RangeError("ECI assignment value out of range");
+      else if (assignVal < 1 << 7)
+        appendBits(assignVal, 8, bb);
+      else if (assignVal < 1 << 14) {
+        appendBits(2, 2, bb);
+        appendBits(assignVal, 14, bb);
+      } else if (assignVal < 1e6) {
+        appendBits(6, 3, bb);
+        appendBits(assignVal, 21, bb);
+      } else
+        throw new RangeError("ECI assignment value out of range");
+      return new _QrSegment(_QrSegment.Mode.ECI, 0, bb);
+    }
+    // Tests whether the given string can be encoded as a segment in numeric mode.
+    // A string is encodable iff each character is in the range 0 to 9.
+    static isNumeric(text) {
+      return _QrSegment.NUMERIC_REGEX.test(text);
+    }
+    // Tests whether the given string can be encoded as a segment in alphanumeric mode.
+    // A string is encodable iff each character is in the following set: 0 to 9, A to Z
+    // (uppercase only), space, dollar, percent, asterisk, plus, hyphen, period, slash, colon.
+    static isAlphanumeric(text) {
+      return _QrSegment.ALPHANUMERIC_REGEX.test(text);
+    }
+    /*-- Methods --*/
+    // Returns a new copy of the data bits of this segment.
+    getData() {
+      return this.bitData.slice();
+    }
+    // (Package-private) Calculates and returns the number of bits needed to encode the given segments at
+    // the given version. The result is infinity if a segment has too many characters to fit its length field.
+    static getTotalBits(segs, version) {
+      let result = 0;
+      for (const seg of segs) {
+        const ccbits = seg.mode.numCharCountBits(version);
+        if (seg.numChars >= 1 << ccbits)
+          return Infinity;
+        result += 4 + ccbits + seg.bitData.length;
+      }
+      return result;
+    }
+    // Returns a new array of bytes representing the given string encoded in UTF-8.
+    static toUtf8ByteArray(str) {
+      str = encodeURI(str);
+      let result = [];
+      for (let i = 0; i < str.length; i++) {
+        if (str.charAt(i) != "%")
+          result.push(str.charCodeAt(i));
+        else {
+          result.push(parseInt(str.substring(i + 1, i + 3), 16));
+          i += 2;
+        }
+      }
+      return result;
+    }
+  };
+  /*-- Constants --*/
+  // Describes precisely all strings that are encodable in numeric mode.
+  _QrSegment.NUMERIC_REGEX = /^[0-9]*$/;
+  // Describes precisely all strings that are encodable in alphanumeric mode.
+  _QrSegment.ALPHANUMERIC_REGEX = /^[A-Z0-9 $%*+.\/:-]*$/;
+  // The set of all legal characters in alphanumeric mode,
+  // where each character value maps to the index in the string.
+  _QrSegment.ALPHANUMERIC_CHARSET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:";
+  let QrSegment = _QrSegment;
+  qrcodegen2.QrSegment = _QrSegment;
+})(qrcodegen || (qrcodegen = {}));
+((qrcodegen2) => {
+  let QrCode;
+  ((QrCode2) => {
+    const _Ecc = class _Ecc {
+      // The QR Code can tolerate about 30% erroneous codewords
+      /*-- Constructor and fields --*/
+      constructor(ordinal, formatBits) {
+        this.ordinal = ordinal;
+        this.formatBits = formatBits;
+      }
+    };
+    /*-- Constants --*/
+    _Ecc.LOW = new _Ecc(0, 1);
+    // The QR Code can tolerate about  7% erroneous codewords
+    _Ecc.MEDIUM = new _Ecc(1, 0);
+    // The QR Code can tolerate about 15% erroneous codewords
+    _Ecc.QUARTILE = new _Ecc(2, 3);
+    // The QR Code can tolerate about 25% erroneous codewords
+    _Ecc.HIGH = new _Ecc(3, 2);
+    let Ecc = _Ecc;
+    QrCode2.Ecc = _Ecc;
+  })(QrCode = qrcodegen2.QrCode || (qrcodegen2.QrCode = {}));
+})(qrcodegen || (qrcodegen = {}));
+((qrcodegen2) => {
+  let QrSegment;
+  ((QrSegment2) => {
+    const _Mode = class _Mode {
+      /*-- Constructor and fields --*/
+      constructor(modeBits, numBitsCharCount) {
+        this.modeBits = modeBits;
+        this.numBitsCharCount = numBitsCharCount;
+      }
+      /*-- Method --*/
+      // (Package-private) Returns the bit width of the character count field for a segment in
+      // this mode in a QR Code at the given version number. The result is in the range [0, 16].
+      numCharCountBits(ver) {
+        return this.numBitsCharCount[Math.floor((ver + 7) / 17)];
+      }
+    };
+    /*-- Constants --*/
+    _Mode.NUMERIC = new _Mode(1, [10, 12, 14]);
+    _Mode.ALPHANUMERIC = new _Mode(2, [9, 11, 13]);
+    _Mode.BYTE = new _Mode(4, [8, 16, 16]);
+    _Mode.KANJI = new _Mode(8, [8, 10, 12]);
+    _Mode.ECI = new _Mode(7, [0, 0, 0]);
+    let Mode = _Mode;
+    QrSegment2.Mode = _Mode;
+  })(QrSegment = qrcodegen2.QrSegment || (qrcodegen2.QrSegment = {}));
+})(qrcodegen || (qrcodegen = {}));
+var qrcodegen_default = qrcodegen;
+  const VERSION = 4;
+  const SIZE = VERSION * 4 + 17;
+  const DATA_CODEWORDS = 80; // Version 4, ECC Low: 1 RS block, 80 data codewords
+
+  const enc = (s) => new TextEncoder().encode(String(s ?? ""));
+  const dec = (bytes) => {
+    try { return new TextDecoder().decode(bytes); } catch { return String.fromCharCode(...bytes); }
+  };
+  const b64urlEncode = (bytes) => {
+    let bin = "";
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  };
+  const b64urlDecode = (s) => {
+    let x = String(s || "").replace(/-/g, "+").replace(/_/g, "/");
+    while (x.length % 4) x += "=";
+    const bin = atob(x);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  };
+  const hexToBytes = (hex) => {
+    const out = new Uint8Array(hex.length / 2);
+    for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+    return out;
+  };
+  const bytesToHex = (bytes) => Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("");
+  const checksum16 = (bytes) => {
+    let s = 0x5a3c;
+    for (let i = 0; i < bytes.length; i++) s = (((s << 5) + s) ^ bytes[i]) & 0xffff;
+    return s;
+  };
+  const truncateUtf8 = (str, max) => {
+    let cut = String(str ?? "");
+    let out = enc(cut);
+    while (out.length > max && cut.length) { cut = cut.slice(0, -1); out = enc(cut); }
+    return out;
+  };
+
+  const encodeToken = (accountId, displayName, issuedAtMs = Date.now()) => {
+    const acc = String(accountId || "").trim();
+    if (!acc) throw new Error("缺少云盘账号标识，无法生成申请码");
+    const ts = Math.max(0, Math.floor(issuedAtMs / 1000)) >>> 0;
+    const local = acc.split("@")[0];
+    let kind;
+    let accBytes;
+    if (/^[0-9a-f]{32}$/i.test(local)) { kind = 0; accBytes = hexToBytes(local); }
+    else { kind = 1; accBytes = enc(acc); if (accBytes.length > 60) throw new Error("账号标识过长"); }
+    const nameBytes = truncateUtf8(displayName || "", 18);
+    const body = [];
+    body.push(1);
+    body.push((ts >>> 24) & 255, (ts >>> 16) & 255, (ts >>> 8) & 255, ts & 255);
+    body.push(kind);
+    if (kind === 0) body.push(...accBytes);
+    else { body.push(accBytes.length); body.push(...accBytes); }
+    body.push(nameBytes.length);
+    body.push(...nameBytes);
+    const sum = checksum16(body);
+    body.push((sum >>> 8) & 255, sum & 255);
+    const token = "OC1." + b64urlEncode(Uint8Array.from(body));
+    if (token.length > 78) throw new Error("申请码过长，请缩短显示名");
+    return token;
+  };
+
+  const decodeToken = (raw) => {
+    const token = String(raw || "").replace(/\s+/g, "");
+    if (!token.startsWith("OC1.")) throw new Error("不是有效的 OneClass 申请码");
+    let bytes;
+    try { bytes = b64urlDecode(token.slice(4)); } catch { throw new Error("申请码格式损坏"); }
+    if (bytes.length < 10) throw new Error("申请码内容不完整");
+    const body = bytes.slice(0, bytes.length - 2);
+    const got = (bytes[bytes.length - 2] << 8) | bytes[bytes.length - 1];
+    if (checksum16(body) !== got) throw new Error("申请码校验失败，请确认复制完整");
+    let p = 0;
+    const ver = body[p++];
+    if (ver !== 1) throw new Error("不支持的申请码版本");
+    const ts = ((body[p] << 24) | (body[p + 1] << 16) | (body[p + 2] << 8) | body[p + 3]) >>> 0;
+    p += 4;
+    const kind = body[p++];
+    let accountId;
+    if (kind === 0) {
+      if (p + 16 > body.length) throw new Error("申请码内容不完整");
+      accountId = bytesToHex(body.slice(p, p + 16)) + "@auth.local";
+      p += 16;
+    } else if (kind === 1) {
+      const len = body[p++];
+      if (p + len > body.length) throw new Error("申请码内容不完整");
+      accountId = dec(body.slice(p, p + len));
+      p += len;
+    } else throw new Error("申请码账号格式不受支持");
+    const nameLen = body[p++];
+    if (p + nameLen > body.length) throw new Error("申请码内容不完整");
+    const displayName = dec(body.slice(p, p + nameLen));
+    return { version: 1, accountId, displayName, ts, issuedAt: new Date(ts * 1000).toISOString() };
+  };
+
+  const qrMatrix = (text) => {
+    const segs = [qrcodegen.QrSegment.makeBytes(Array.from(enc(text)))];
+    const qr = qrcodegen.QrCode.encodeSegments(segs, qrcodegen.QrCode.Ecc.LOW, VERSION, VERSION, -1, false);
+    const m = [];
+    for (let y = 0; y < qr.size; y++) {
+      const row = [];
+      for (let x = 0; x < qr.size; x++) row.push(qr.getModule(x, y) === true);
+      m.push(row);
+    }
+    return m;
+  };
+
+  const qrSvg = (text, modulePx = 6, margin = 4) => {
+    const m = qrMatrix(text);
+    const n = SIZE;
+    const total = n + margin * 2;
+    let path = "";
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (m[y][x]) path += `M${x + margin} ${y + margin}h1v1h-1z`;
+    const px = total * modulePx;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 ${total} ${total}" shape-rendering="crispEdges"><rect width="${total}" height="${total}" fill="#ffffff"/><path d="${path}" fill="#111111"/></svg>`;
+  };
+
+  const qrPngDataUrl = (text, modulePx = 8, margin = 4) => {
+    if (typeof document === "undefined") return "";
+    const m = qrMatrix(text);
+    const n = SIZE;
+    const total = n + margin * 2;
+    const cv = document.createElement("canvas");
+    cv.width = total * modulePx;
+    cv.height = total * modulePx;
+    const ctx = cv.getContext && cv.getContext("2d");
+    if (!ctx) return "";
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.fillStyle = "#111111";
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (m[y][x]) ctx.fillRect((x + margin) * modulePx, (y + margin) * modulePx, modulePx, modulePx);
+    return cv.toDataURL("image/png");
+  };
+
+  const maskFn = (mask, x, y) => {
+    switch (mask) {
+      case 0: return (x + y) % 2 === 0;
+      case 1: return y % 2 === 0;
+      case 2: return x % 3 === 0;
+      case 3: return (x + y) % 3 === 0;
+      case 4: return (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0;
+      case 5: return (x * y) % 2 + (x * y) % 3 === 0;
+      case 6: return ((x * y) % 2 + (x * y) % 3) % 2 === 0;
+      case 7: return (((x + y) % 2) + ((x * y) % 3)) % 2 === 0;
+      default: return false;
+    }
+  };
+  const formatEncoded = (data5) => {
+    let rem = data5;
+    for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 1335);
+    return ((data5 << 10) | rem) ^ 21522;
+  };
+  const decodeMatrix = (matrix) => {
+    const n = matrix.length;
+    if (n !== SIZE || !Array.isArray(matrix[0]) || matrix[0].length !== SIZE) throw new Error("二维码版本不支持");
+    const fn = Array.from({ length: n }, () => Array(n).fill(false));
+    const mark = (x, y) => { if (x >= 0 && y >= 0 && x < n && y < n) fn[y][x] = true; };
+    for (let i = 0; i < n; i++) { mark(6, i); mark(i, 6); }
+    const centerMark = (cx, cy, r) => { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) mark(cx + dx, cy + dy); };
+    centerMark(3, 3, 4); centerMark(n - 4, 3, 4); centerMark(3, n - 4, 4);
+    centerMark(n - 7, n - 7, 2);
+    for (let i = 0; i <= 5; i++) mark(8, i);
+    mark(8, 7); mark(8, 8); mark(7, 8);
+    for (let i = 9; i < 15; i++) mark(14 - i, 8);
+    for (let i = 0; i < 8; i++) mark(n - 1 - i, 8);
+    for (let i = 8; i < 15; i++) mark(8, n - 15 + i);
+    mark(8, n - 8);
+    const bit = (x, y) => matrix[y][x] ? 1 : 0;
+    let bits1 = 0;
+    for (let i = 0; i <= 5; i++) bits1 |= bit(8, i) << i;
+    bits1 |= bit(8, 7) << 6;
+    bits1 |= bit(8, 8) << 7;
+    bits1 |= bit(7, 8) << 8;
+    for (let i = 9; i < 15; i++) bits1 |= bit(14 - i, 8) << i;
+    let bits2 = 0;
+    for (let i = 0; i < 8; i++) bits2 |= bit(n - 1 - i, 8) << i;
+    for (let i = 8; i < 15; i++) bits2 |= bit(8, n - 15 + i) << i;
+    let data5 = -1;
+    for (const raw of [bits1, bits2]) {
+      const unmasked = raw ^ 21522;
+      const d = unmasked >>> 10;
+      if (formatEncoded(d) === raw) { data5 = d; break; }
+    }
+    if (data5 < 0) throw new Error("二维码格式信息读取失败");
+    const eclBits = data5 >>> 3;
+    if (eclBits !== 1) throw new Error("仅支持 OneClass 标准二维码");
+    const mask = data5 & 7;
+    const bits = [];
+    for (let right = n - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (let vert = 0; vert < n; vert++) {
+        for (let j = 0; j < 2; j++) {
+          const x = right - j;
+          const upward = ((right + 1) & 2) === 0;
+          const y = upward ? n - 1 - vert : vert;
+          if (!fn[y][x]) {
+            let dark = matrix[y][x];
+            if (maskFn(mask, x, y)) dark = !dark;
+            bits.push(dark ? 1 : 0);
+          }
+        }
+      }
+    }
+    const cw = [];
+    for (let i = 0; i + 8 <= bits.length && cw.length < DATA_CODEWORDS; i += 8) {
+      let b = 0;
+      for (let k = 0; k < 8; k++) b = (b << 1) | bits[i + k];
+      cw.push(b);
+    }
+    let bp = 0;
+    const readBits = (cnt) => {
+      let v = 0;
+      for (let i = 0; i < cnt; i++) {
+        const byteI = bp >>> 3;
+        if (byteI >= cw.length) throw new Error("二维码数据不完整");
+        const bitv = (cw[byteI] >>> (7 - (bp & 7))) & 1;
+        v = (v << 1) | bitv;
+        bp++;
+      }
+      return v;
+    };
+    const chunks = [];
+    while (bp + 4 <= DATA_CODEWORDS * 8) {
+      const mode = readBits(4);
+      if (mode === 0) break;
+      if (mode !== 4) throw new Error("二维码编码模式不支持");
+      const count = readBits(8);
+      if (count > 78) throw new Error("二维码内容过长");
+      const arr = new Uint8Array(count);
+      for (let i = 0; i < count; i++) arr[i] = readBits(8);
+      chunks.push(dec(arr));
+    }
+    const out = chunks.join("");
+    if (!out) throw new Error("二维码内容为空");
+    return out;
+  };
+
+  const decodeImageData = (imageData) => {
+    const w = imageData.width, h = imageData.height, data = imageData.data;
+    const lum = (idx) => {
+      const i = idx * 4;
+      return 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+    };
+    for (const thresh of [128, 150, 100, 180]) {
+      let minX = w, minY = h, maxX = -1, maxY = -1;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        if (lum(y * w + x) < thresh) {
+          if (x < minX) minX = x; if (x > maxX) maxX = x;
+          if (y < minY) minY = y; if (y > maxY) maxY = y;
+        }
+      }
+      if (maxX < minX || maxY < minY) continue;
+      const bw = maxX - minX + 1, bh = maxY - minY + 1;
+      if (bw < 33 || bh < 33) continue;
+      const matrix = Array.from({ length: SIZE }, () => Array(SIZE).fill(false));
+      for (let my = 0; my < SIZE; my++) {
+        for (let mx = 0; mx < SIZE; mx++) {
+          const px = Math.min(w - 1, Math.max(0, Math.floor(minX + (mx + 0.5) * bw / SIZE)));
+          const py = Math.min(h - 1, Math.max(0, Math.floor(minY + (my + 0.5) * bh / SIZE)));
+          let sum = 0, cnt = 0;
+          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+            const xx = px + dx, yy = py + dy;
+            if (xx >= 0 && yy >= 0 && xx < w && yy < h) { sum += lum(yy * w + xx); cnt++; }
+          }
+          matrix[my][mx] = (sum / Math.max(1, cnt)) < thresh;
+        }
+      }
+      try { return decodeMatrix(matrix); } catch { /* try next threshold */ }
+    }
+    throw new Error("未识别到 OneClass 二维码，请上传清晰的二维码图片或直接粘贴文字申请码");
+  };
+
+  return { encodeToken, decodeToken, qrMatrix, qrSvg, qrPngDataUrl, decodeMatrix, decodeImageData, VERSION, SIZE };
+})();
+export { OneClassQr };
+
 export default async function activate(ctx) {
   const api = ctx.onethu;
   const h = (tag, attrs, ...children) => {
@@ -476,6 +1484,11 @@ export default async function activate(ctx) {
     meetingActionEdit: null,
     picker: null,
     albumPreview: null,
+    wizard: { active: false, mode: "welcome", step: 1, className: "", grade: "", term: "", error: "", progress: [], created: null, joinBusy: false, joinError: "", joinNotice: "", joinMatches: [], joinToken: "" },
+    approvalOpen: false,
+    approvalText: "",
+    approvalParsed: [],
+    approvalMsg: "",
   };
 
   const safeGet = (key, fallback = null) => {
@@ -1483,6 +2496,9 @@ export default async function activate(ctx) {
     state.notice = "";
     state.loading = false;
     state.tab = "overview";
+    state.wizard = freshWizard();
+    state.wizard.active = false;
+    state.wizard.mode = "welcome";
     render();
     void loadRepos();
   };
@@ -1574,6 +2590,278 @@ export default async function activate(ctx) {
     const ok = Array.isArray(res?.success) ? res.success.length : 0;
     const failed = Array.isArray(res?.failed) ? res.failed : [];
     state.notice = `添加完成：成功 ${ok} 个，失败 ${failed.length} 个${failed.length ? `（${failed.map((x) => `${x.email || ""}: ${x.error_msg || "失败"}`).join("；")}）` : ""}`;
+    await reload();
+  };
+
+  /* ---------- 新手向导 / 入班申请 / 审批 ---------- */
+  const guessTermId = () => {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = d.getMonth() + 1;
+    if (m >= 9) return `${y}-${y + 1}-1`;
+    if (m >= 2) return `${y - 1}-${y}-2`;
+    return `${y - 1}-${y}-1`;
+  };
+  const freshWizard = () => ({
+    active: true, mode: "welcome", step: 1,
+    className: "", grade: `${new Date().getFullYear()}级`, term: guessTermId(),
+    error: "", progress: [], created: null,
+    joinBusy: false, joinError: "", joinNotice: "", joinMatches: [], joinToken: "",
+  });
+  const startWizard = (mode = "welcome") => {
+    state.wizard = freshWizard();
+    state.wizard.mode = mode;
+    state.wizard.active = true;
+    state.error = "";
+    state.notice = "";
+    render();
+  };
+  const openCreateWizard = () => {
+    state.wizard = freshWizard();
+    state.wizard.mode = "create";
+    state.wizard.step = 1;
+    render();
+    if (!state.account) {
+      void (async () => {
+        try { state.account = await api.cloud.account(); render(); } catch { /* 页面内显示未连接提示 */ }
+      })();
+    }
+  };
+  const openJoinWizard = () => {
+    state.wizard = freshWizard();
+    state.wizard.mode = "join";
+    state.wizard.step = 1;
+    render();
+    void (async () => {
+      try {
+        if (!state.account) state.account = await api.cloud.account();
+        if (state.wizard?.mode === "join" && state.account?.email && !state.wizard.joinToken) {
+          try {
+            state.wizard.joinToken = OneClassQr.encodeToken(state.account.email, state.account.name || "同学");
+          } catch (e) { state.wizard.joinError = friendlyError(e); }
+        }
+      } catch (e) {
+        if (state.wizard?.mode === "join") state.wizard.joinError = "尚未连接清华账号，请先在 OneTHU 中连接云盘账号后重试。";
+      }
+      render();
+    })();
+  };
+  const refreshWizardAccount = async () => {
+    try {
+      state.account = await api.cloud.account();
+      state.error = "";
+      if (state.wizard?.mode === "join" && state.account?.email && !state.wizard.joinToken) {
+        state.wizard.joinToken = OneClassQr.encodeToken(state.account.email, state.account.name || "同学");
+      }
+    } catch (e) {
+      state.wizard.error = "尚未连接清华账号，请先在 OneTHU 中连接云盘账号。";
+    }
+    render();
+  };
+  const createClassWizard = async () => {
+    const w = state.wizard;
+    if (!w || w.busy) return;
+    const className = String(w.className || "").trim();
+    if (!className) { w.error = "请输入班级名称"; render(); return; }
+    if (typeof api.cloud.createGroup !== "function" || typeof api.cloud.createRepo !== "function" || typeof api.cloud.shareToGroup !== "function") {
+      w.error = "当前 OneTHU 版本不支持创建班级，请更新应用"; render(); return;
+    }
+    w.busy = true;
+    w.error = "";
+    w.step = 2;
+    w.progress = [{ text: "创建班级空间", ok: false }];
+    render();
+    let tempBinding = null;
+    try {
+      if (!state.account) state.account = await api.cloud.account();
+      const suffix = newId().slice(0, 6);
+      const groupName = `Class-${suffix}`;
+      const repoName = `OneTHU-Class-${suffix}`;
+      const g = await api.cloud.createGroup(groupName);
+      w.progress[w.progress.length - 1].ok = true;
+      w.progress.push({ text: "准备班级栏目与默认配置", ok: false });
+      render();
+      const repo = await api.cloud.createRepo(repoName);
+      const repoId = repo.id || repo.repo_id || repo.repoId;
+      if (!repoId) throw new Error("创建班级空间未返回存储标识");
+      await api.cloud.shareToGroup(repoId, g.id, "rw");
+      const account = state.account || await api.cloud.account();
+      tempBinding = { repoId, repoName: repo.name || repoName, rootPath: "/", groupId: g.id };
+      const prevBinding = binding;
+      binding = tempBinding;
+      try {
+        for (const d of WORKSPACE_DIRS) await api.cloud.mkdir(repoId, `/${d}`);
+        const now = new Date().toISOString();
+        const memberId = newId();
+        await writeRecord("meta", "roles.json", JSON.stringify({ schemaVersion: 1, roles: DEFAULT_ROLES }, null, 2));
+        await writeRecord("meta", "activity-templates.json", JSON.stringify(DEFAULT_ACTIVITY_TEMPLATES, null, 2));
+        await writeRecord("meta", "class.json", JSON.stringify({
+          schemaVersion: 1, classId: newId(), name: className, grade: String(w.grade || "").trim(), currentTermId: String(w.term || "").trim(),
+          features: { calendar: true, resources: true, memory: true, activities: true, meetings: true, surveys: true },
+          createdAt: now,
+        }, null, 2));
+        await writeRecord("meta/members", `${memberId}.json`, JSON.stringify({
+          id: memberId, displayName: account.name || "管理员", accountId: account.email || "",
+          roles: ["counselor", "classLeader"], publicFields: {}, joinedAt: now,
+        }, null, 2));
+        await writeRecord("", "README.md", `# ${className} 班务库\n\n由 OneClass 插件创建于 ${now}。\n`);
+        safeSet(KEY_BINDING, tempBinding);
+        state.groupIdProbeDone = true;
+        safeRemove(KEY_CACHE);
+        state.tab = "overview";
+      } catch (e) {
+        binding = prevBinding;
+        throw e;
+      }
+      w.progress[w.progress.length - 1].ok = true;
+      w.progress.push({ text: "设置你的班级身份", ok: false });
+      render();
+      await loadData();
+      w.progress[w.progress.length - 1].ok = true;
+      w.created = { className, groupName, repoName: tempBinding.repoName, groupId: g.id, repoId: tempBinding.repoId };
+      w.step = 3;
+      w.busy = false;
+      state.notice = "";
+      render();
+    } catch (e) {
+      w.busy = false;
+      w.error = friendlyError(e);
+      render();
+    }
+  };
+  const joinFindClass = async () => {
+    const w = state.wizard;
+    if (!w || w.joinBusy) return;
+    w.joinBusy = true;
+    w.joinError = "";
+    w.joinNotice = "";
+    w.joinMatches = [];
+    render();
+    try {
+      const list = await api.cloud.repos();
+      const all = Array.isArray(list) ? list : [];
+      let candidates = all.filter((r) => /class|班/i.test(String(r.name || "")) || r.repoType === "group");
+      if (!candidates.length) candidates = all.slice(0, 40);
+      const found = [];
+      for (const r of candidates.slice(0, 40)) {
+        try {
+          const raw = await api.cloud.readText(r.id, "/meta/class.json", 128 * 1024);
+          const info = JSON.parse(raw);
+          if (info && (info.name || info.schemaVersion)) found.push({ repo: r, info });
+        } catch { /* 跳过非班级资料库 */ }
+      }
+      w.joinBusy = false;
+      if (!found.length) {
+        w.joinNotice = "暂未找到你的班级。请确认班委已经点「通过加入」，然后稍后再点刷新。";
+        render();
+        return;
+      }
+      if (found.length > 1) { w.joinMatches = found; render(); return; }
+      await joinChooseRepo(found[0].repo);
+    } catch (e) {
+      w.joinBusy = false;
+      w.joinError = friendlyError(e);
+      render();
+    }
+  };
+  const joinChooseRepo = async (repo) => {
+    state.wizard.active = false;
+    await chooseRepo(repo);
+    try {
+      const d = state.data;
+      const reg = d?.me?.registered;
+      if (!reg && state.account?.email && typeof api.cloud.writeText === "function") {
+        const id = newId();
+        const now = new Date().toISOString();
+        await writeRecord("meta/members", `${id}.json`, JSON.stringify({
+          id, displayName: state.account.name || "同学", accountId: state.account.email,
+          roles: ["member"], publicFields: {}, joinedAt: now,
+        }, null, 2));
+        await reload();
+        state.notice = `已加入班级：${state.data?.classInfo?.name || repo.name}`;
+      } else {
+        state.notice = `已加入班级：${state.data?.classInfo?.name || repo.name}`;
+      }
+    } catch (e) {
+      state.notice = `已绑定班级，但自动登记成员失败：${friendlyError(e)}`;
+    }
+    render();
+  };
+  const parseJoinTokens = (text) => {
+    const lines = String(text || "").split(/[\s,，;；]+/).map((x) => x.trim()).filter(Boolean);
+    const out = [];
+    const seen = new Set();
+    for (const line of lines) {
+      try {
+        const info = OneClassQr.decodeToken(line);
+        if (seen.has(info.accountId)) continue;
+        seen.add(info.accountId);
+        out.push({ raw: line, ok: true, ...info });
+      } catch (e) {
+        out.push({ raw: line, ok: false, error: String(e?.message || e || "无效申请码") });
+      }
+    }
+    return out;
+  };
+  const decodeQrImageFile = async (file) => {
+    if (typeof FileReader === "undefined" || typeof Image === "undefined" || typeof document === "undefined") throw new Error("当前环境不支持图片识别");
+    const dataUrl = await new Promise((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onload = () => resolve(String(fr.result || ""));
+      fr.onerror = () => reject(fr.error || new Error("读取图片失败"));
+      fr.readAsDataURL(file);
+    });
+    const img = await new Promise((resolve, reject) => {
+      const im = new Image();
+      im.onload = () => resolve(im);
+      im.onerror = () => reject(new Error("图片加载失败"));
+      im.src = dataUrl;
+    });
+    const cv = document.createElement("canvas");
+    cv.width = img.naturalWidth || img.width;
+    cv.height = img.naturalHeight || img.height;
+    const ctx = cv.getContext("2d");
+    if (!ctx) throw new Error("当前环境不支持图片解析");
+    ctx.drawImage(img, 0, 0);
+    const idata = ctx.getImageData(0, 0, cv.width, cv.height);
+    return OneClassQr.decodeImageData(idata);
+  };
+  const approveJoinTokens = async () => {
+    if (!binding?.groupId) throw new Error("尚未识别到班级空间，无法添加成员");
+    const items = (state.approvalParsed || []).filter((x) => x.ok);
+    if (!items.length) throw new Error("没有可用的申请码");
+    const existingGroup = state.data?.groupMembers || [];
+    const existingMembers = state.data?.members || [];
+    const okNames = [];
+    const failed = [];
+    for (const it of items) {
+      try {
+        const inGroup = existingGroup.some((g) => String(g.email || "").toLowerCase() === String(it.accountId).toLowerCase());
+        if (!inGroup) {
+          const res = await api.cloud.addGroupMembers(binding.groupId, [it.accountId]);
+          if (Array.isArray(res?.failed) && res.failed.length) {
+            const reason = res.failed[0]?.error_msg || "添加失败";
+            throw new Error(reason);
+          }
+        }
+        const exists = existingMembers.find((m) => m.accountId === it.accountId || (m.accountIds || []).includes(it.accountId));
+        if (!exists) {
+          const id = newId();
+          const now = new Date().toISOString();
+          await writeRecord("meta/members", `${id}.json`, JSON.stringify({
+            id, displayName: it.displayName || "同学", accountId: it.accountId,
+            roles: ["member"], publicFields: {}, joinedAt: now,
+          }, null, 2));
+        }
+        okNames.push(it.displayName || it.accountId);
+      } catch (e) {
+        failed.push(`${it.displayName || it.accountId}: ${friendlyError(e)}`);
+      }
+    }
+    state.approvalParsed = [];
+    state.approvalText = "";
+    state.approvalOpen = false;
+    state.notice = `入班申请处理完成：通过 ${okNames.length} 人${failed.length ? `，失败 ${failed.length} 人（${failed.join("；")}）` : ""}`;
     await reload();
   };
 
@@ -2583,20 +3871,17 @@ export default async function activate(ctx) {
     );
   };
 
-  const renderSetup = () => {
+  const renderManualBinding = () => {
     const children = [
-      h("h2", { text: "绑定班级工作区" }),
-      h("p", { text: "选择班级的清华云盘资料库（建议使用群组共享资料库）。若还没有班级工作区，可由辅导员/班长一键创建群组 + 资料库 + 初始目录。" }),
-      idBox(),
       h("div", { class: "ca-row" },
-        btn("创建班级工作区", () => void run(initWorkspace), { primary: true }),
         btn("刷新资料库列表", () => void loadRepos(), { disabled: state.reposLoading }),
+        btn("高级：手动创建班级资料库", () => void run(initWorkspace), { small: true }),
       ),
-      h("p", { text: "加入已有班级：把上面的「云盘账号标识」发给班委，由班委在「成员与角色」中加入群组；加入后在下方选择对应资料库即可。" }),
+      idBox(),
     ];
     if (state.reposError) children.push(h("div", { class: "ca-banner ca-error", text: state.reposError }));
-    if (state.reposLoading && !state.repos.length) children.push(h("div", { class: "ca-loading", text: "正在获取云盘资料库列表…" }));
-    else if (!state.repos.length && !state.reposError) children.push(h("div", { class: "ca-empty", text: "当前云盘账号没有可见的资料库。请确认已配置云盘 Token 并加入班级群组。" }));
+    if (state.reposLoading && !state.repos.length) children.push(h("div", { class: "ca-loading", text: "正在获取可选的班级空间…" }));
+    else if (!state.repos.length && !state.reposError) children.push(h("div", { class: "ca-empty", text: "当前账号没有可见的班级空间。请确认已连接清华账号并已加入班级。" }));
     else {
       const typeLabel = (r) => (r.repoType === "group" ? "群组" : r.repoType === "shared" ? "共享" : r.repoType === "mine" ? "个人" : r.repoType || "");
       const rows = state.repos.map((r) => {
@@ -2608,9 +3893,190 @@ export default async function activate(ctx) {
       });
       children.push(h("div", { class: "ca-repos" }, rows));
     }
-    return h("div", { class: "ca-setup" }, children);
+    return h("div", { class: "ca-manual-binding" }, children);
   };
 
+  const renderWizardWelcome = () => {
+    const w = state.wizard || {};
+    return h("div", { class: "ca-wizard" },
+      h("div", { class: "ca-wizard-hero" },
+        h("div", { class: "ca-wizard-badge", text: "OneClass" }),
+        h("h1", { class: "ca-wizard-title", text: "把班级放进 OneTHU" }),
+        h("p", { class: "ca-wizard-desc", text: "公告、活动、日程、相册、资料、共同记忆和成员角色，都在班级里一起同步。" }),
+      ),
+      h("div", { class: "ca-wizard-choices" },
+        h("button", { type: "button", class: "ca-wizard-choice is-primary", onclick: () => openCreateWizard() },
+          h("strong", { text: "创建新班级" }),
+          h("span", { text: "填写班级信息，自动准备好班级空间并生成邀请说明" }),
+        ),
+        h("button", { type: "button", class: "ca-wizard-choice", onclick: () => openJoinWizard() },
+          h("strong", { text: "加入已有班级" }),
+          h("span", { text: "生成入班申请码，发给班长/辅导员通过后即可进入" }),
+        ),
+      ),
+      binding && w.active ? h("div", { class: "ca-row" }, btn("← 返回班级", () => { state.wizard.active = false; render(); }, { small: true })) : null,
+      h("details", { class: "ca-details ca-wizard-advanced" },
+        h("summary", { text: "高级：手动选择班级空间" }),
+        renderManualBinding(),
+      ),
+    );
+  };
+
+  const renderWizardAccountLine = () => {
+    const acct = state.account;
+    if (acct?.email) {
+      return h("div", { class: "ca-wizard-account is-ok" }, `已连接：${acct.name || acct.email}（${acct.email}）`);
+    }
+    return h("div", { class: "ca-wizard-account is-warn" },
+      h("span", { text: "尚未连接清华账号，需要先连接账号才能同步班级数据。" }),
+      btn("检查连接", () => void refreshWizardAccount(), { small: true }),
+    );
+  };
+
+  const renderWizardCreate = () => {
+    const w = state.wizard;
+    if (w.step >= 2) {
+      if (w.step === 3) {
+        const created = w.created || {};
+        const inviteText = `欢迎加入「${created.className || w.className || ""}」班！\n打开 OneTHU → 班级 → 加入班级，把你的入班申请码发给班长/辅导员，通过后即可进入班级。`;
+        return h("div", { class: "ca-wizard" },
+          h("div", { class: "ca-wizard-steps" }, "第 3 步 / 共 3 步"),
+          h("div", { class: "ca-wizard-card" },
+            h("h1", { class: "ca-wizard-title", text: `「${created.className || w.className || ""}」创建完成` }),
+            h("p", { class: "ca-wizard-desc", text: "班级空间、常用栏目和你的班级身份都已准备好，现在可以邀请同学加入。" }),
+            h("div", { class: "ca-invite-box" },
+              h("div", { class: "ca-sub", text: "邀请说明（复制后发到班级群）" }),
+              h("div", { class: "ca-invite-text", text: inviteText }),
+            ),
+            h("div", { class: "ca-wizard-ops" },
+              btn("复制邀请说明", () => void copyText(inviteText), { primary: true }),
+              btn("进入班级", () => { state.wizard.active = false; state.tab = "overview"; render(); }),
+              btn("去邀请成员", () => { state.wizard.active = false; state.tab = "roles"; render(); }),
+            ),
+          ),
+        );
+      }
+      return h("div", { class: "ca-wizard" },
+        h("div", { class: "ca-wizard-steps" }, "第 2 步 / 共 3 步"),
+        h("div", { class: "ca-wizard-card" },
+          h("h1", { class: "ca-wizard-title", text: "正在创建班级" }),
+          h("p", { class: "ca-wizard-desc", text: "请稍候，不要关闭页面。" }),
+          h("div", { class: "ca-wizard-progress" }, (w.progress || []).map((p) => h("div", { class: `ca-wizard-progress-item${p.ok ? " is-ok" : ""}` },
+            h("span", { class: "ca-wizard-dot", text: p.ok ? "✓" : "…" }),
+            h("span", { text: p.text }),
+          ))),
+          w.error ? h("div", { class: "ca-banner ca-error", text: w.error }) : null,
+          h("div", { class: "ca-wizard-ops" },
+            w.error && !w.busy ? btn("重试", () => void createClassWizard(), { primary: true }) : null,
+            w.error && !w.busy ? btn("返回修改", () => { state.wizard.step = 1; state.wizard.error = ""; state.wizard.busy = false; render(); }) : null,
+          ),
+        ),
+      );
+    }
+    return h("div", { class: "ca-wizard" },
+      h("div", { class: "ca-wizard-steps" }, "第 1 步 / 共 3 步"),
+      h("div", { class: "ca-wizard-card" },
+        h("h1", { class: "ca-wizard-title", text: "创建新班级" }),
+        h("p", { class: "ca-wizard-desc", text: "只需要填写班级名称等基本信息，其余会自动准备好。" }),
+        renderWizardAccountLine(),
+        h("label", { class: "ca-wizard-field" }, h("span", { text: "班级名称 *" }),
+          h("input", { class: "ca-inp", placeholder: "例如：自65", value: w.className || "", oninput: (ev) => { state.wizard.className = ev.target.value; } })),
+        h("div", { class: "ca-wizard-grid" },
+          h("label", { class: "ca-wizard-field" }, h("span", { text: "年级" }),
+            h("input", { class: "ca-inp", value: w.grade || "", placeholder: "例如：2026级", oninput: (ev) => { state.wizard.grade = ev.target.value; } })),
+          h("label", { class: "ca-wizard-field" }, h("span", { text: "当前学期" }),
+            h("input", { class: "ca-inp", value: w.term || "", placeholder: "例如：2026-2027-1", oninput: (ev) => { state.wizard.term = ev.target.value; } })),
+        ),
+        w.error ? h("div", { class: "ca-banner ca-error", text: w.error }) : null,
+        h("div", { class: "ca-wizard-ops" },
+          btn("创建班级", () => void createClassWizard(), { primary: true }),
+          btn("返回", () => { if (binding) { state.wizard.active = false; } else { state.wizard = freshWizard(); state.wizard.active = false; } render(); }),
+        ),
+      ),
+    );
+  };
+
+  const renderWizardJoin = () => {
+    const w = state.wizard;
+    if (!state.account?.email) {
+      return h("div", { class: "ca-wizard" },
+        h("div", { class: "ca-wizard-steps" }, "加入已有班级"),
+        h("div", { class: "ca-wizard-card" },
+          h("h1", { class: "ca-wizard-title", text: "加入已有班级" }),
+          renderWizardAccountLine(),
+          w.joinError ? h("div", { class: "ca-banner ca-error", text: w.joinError }) : null,
+          h("div", { class: "ca-wizard-ops" },
+            btn("重新检查", () => void refreshWizardAccount(), { primary: true }),
+            btn("返回", () => { state.wizard = freshWizard(); state.wizard.active = false; render(); }),
+          ),
+        ),
+      );
+    }
+    if (!w.joinToken) {
+      try { w.joinToken = OneClassQr.encodeToken(state.account.email, state.account.name || "同学"); } catch (e) { w.joinError = friendlyError(e); }
+    }
+    const token = w.joinToken || "";
+    const svg = token ? OneClassQr.qrSvg(token, 5) : "";
+    const qrSrc = svg ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` : "";
+    const saveQr = () => {
+      try {
+        const png = OneClassQr.qrPngDataUrl(token, 8);
+        const href = png || (svg ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` : "");
+        if (!href) throw new Error("当前环境无法生成二维码图片");
+        const a = document.createElement("a");
+        a.href = href;
+        a.download = png ? "OneClass-join-qr.png" : "OneClass-join-qr.svg";
+        if (document.body) document.body.appendChild(a);
+        a.click();
+        if (a.remove) a.remove();
+        state.wizard.joinNotice = "二维码图片已保存";
+      } catch (e) {
+        state.wizard.joinNotice = `保存失败：${friendlyError(e)}`;
+      }
+      render();
+    };
+    return h("div", { class: "ca-wizard" },
+      h("div", { class: "ca-wizard-steps" }, "加入已有班级"),
+      h("div", { class: "ca-wizard-card" },
+        h("h1", { class: "ca-wizard-title", text: "把申请码发给班长/辅导员" }),
+        h("p", { class: "ca-wizard-desc", text: "复制文字申请码，或保存二维码图片，发给班长/辅导员；对方在「成员与角色 → 通过入班申请」里通过后，你就能进入班级。" }),
+        w.joinError ? h("div", { class: "ca-banner ca-error", text: w.joinError }) : null,
+        token ? h("div", { class: "ca-join-panel" },
+          h("div", { class: "ca-join-qr" }, qrSrc ? h("img", { src: qrSrc, alt: "入班申请二维码", class: "ca-qr-img" }) : null),
+          h("div", { class: "ca-join-info" },
+            h("div", { class: "ca-sub", text: `申请人：${state.account.name || "同学"}（${state.account.email}）` }),
+            h("div", { class: "ca-join-code-box" }, h("code", { class: "ca-join-code", text: token })),
+            h("div", { class: "ca-row" },
+              btn("复制申请码", () => void copyText(token), { primary: true }),
+              btn("保存二维码", saveQr),
+              btn("重新生成", () => { state.wizard.joinToken = OneClassQr.encodeToken(state.account.email, state.account.name || "同学"); render(); }, { small: true }),
+            ),
+          ),
+        ) : null,
+        w.joinBusy ? h("div", { class: "ca-loading", text: "正在查找班级…" }) : null,
+        w.joinNotice ? h("div", { class: "ca-banner ca-info", text: w.joinNotice }) : null,
+        w.joinMatches?.length ? h("div", { class: "ca-wizard-matches" },
+          h("div", { class: "ca-sub", text: "找到多个班级，请选择要加入的班级：" }),
+          w.joinMatches.map((m) => h("button", { type: "button", class: "ca-repo", onclick: () => void joinChooseRepo(m.repo) },
+            h("div", {}, h("div", { class: "ca-repo-name", text: m.info?.name || m.repo.name }), h("div", { class: "ca-repo-sub", text: m.repo.name || m.repo.id })),
+            h("span", { class: "ca-tag", text: "加入 →" }),
+          )),
+        ) : null,
+        h("div", { class: "ca-wizard-ops" },
+          btn("我已发送，刷新班级", () => void joinFindClass(), { primary: true, disabled: w.joinBusy }),
+          btn("返回", () => { if (binding) { state.wizard.active = false; } else { state.wizard = freshWizard(); state.wizard.active = false; } render(); }),
+        ),
+      ),
+    );
+  };
+
+  const renderWizard = () => {
+    const w = state.wizard || {};
+    if (w.active && w.mode === "create") return renderWizardCreate();
+    if (w.active && w.mode === "join") return renderWizardJoin();
+    return renderWizardWelcome();
+  };
+  const renderSetup = () => renderWizard();
   const section = (title, items, renderItem, opts = {}) => {
     return h("section", { class: "ca-section" },
       h("div", { class: "ca-section-head" },
@@ -3787,9 +5253,47 @@ export default async function activate(ctx) {
       ),
       h("div", { class: "ca-actions" },
         canManage ? btn("登记成员", () => void run(() => editMember(null)), { primary: true }) : null,
+        can("member.manage") ? btn(state.approvalOpen ? "收起入班申请" : "通过入班申请", () => { state.approvalOpen = !state.approvalOpen; render(); }) : null,
         can("member.manage") ? btn("添加群组成员", () => void run(addMembers)) : null,
       ),
     );
+    const approvalPanel = (state.approvalOpen && can("member.manage")) ? h("section", { class: "ca-card ca-approval-panel" },
+      (() => {
+        const validCount = (state.approvalParsed || []).filter((x) => x.ok).length;
+        return h("div", {},
+          h("div", { class: "ca-card-head" },
+            h("h3", { class: "ca-card-title", text: "通过入班申请" }),
+            h("div", { class: "ca-card-actions" }, btn("关闭", () => { state.approvalOpen = false; render(); }, { small: true })),
+          ),
+          h("div", { class: "ca-sub", text: "粘贴同学发来的申请码（每行一个），或上传二维码图片识别；通过后会加入班级并自动登记为「同学」。" }),
+          h("textarea", { class: "ca-textarea", rows: 3, placeholder: "粘贴入班申请码（OC1.xxxx）", value: state.approvalText || "", oninput: (ev) => { state.approvalText = ev.target.value; } }),
+          h("div", { class: "ca-row", style: "margin-top:8px" },
+            btn("解析申请码", () => { state.approvalParsed = parseJoinTokens(state.approvalText); state.approvalMsg = ""; render(); }, { small: true }),
+            h("label", { class: "ca-btn ca-small", style: "cursor:pointer" }, "上传二维码图片",
+              h("input", { type: "file", accept: "image/*", style: "display:none", onchange: (ev) => {
+                const f = ev.target?.files?.[0];
+                ev.target.value = "";
+                if (!f) return;
+                void (async () => {
+                  try {
+                    const tok = await decodeQrImageFile(f);
+                    state.approvalText = (state.approvalText ? state.approvalText + "\n" : "") + tok;
+                    state.approvalParsed = parseJoinTokens(state.approvalText);
+                    state.approvalMsg = "已从二维码识别出申请码";
+                  } catch (e) { state.approvalMsg = `识别失败：${friendlyError(e)}`; }
+                  render();
+                })();
+              } }),
+            ),
+            validCount ? btn(`全部通过（${validCount}）`, () => void run(approveJoinTokens), { small: true, primary: true }) : null,
+          ),
+          state.approvalMsg ? h("div", { class: "ca-sub", text: state.approvalMsg }) : null,
+          (state.approvalParsed || []).length ? h("div", { class: "ca-approval-list" }, state.approvalParsed.map((it) => h("div", { class: `ca-approval-item${it.ok ? "" : " is-error"}` },
+            it.ok ? `✓ ${it.displayName || "未命名"}（账号 …${String(it.accountId).slice(-12)}）` : `✗ ${it.error}`,
+          ))) : null,
+        );
+      })(),
+    ) : null;
     const identityCard = h("section", { class: "ca-identity-card" },
       avatarOf(me.displayName || d.accountName || "我", 52),
       h("div", { class: "ca-identity-main" },
@@ -3869,6 +5373,7 @@ export default async function activate(ctx) {
       h("div", { class: "ca-sub", text: `资料库：${binding?.repoName || binding?.repoId || "未绑定"}` }),
       h("div", { class: "ca-sub", text: `路径：${binding?.rootPath || "/"}${binding?.groupId ? ` · 群组 ID：${binding.groupId}` : ""}` }),
       h("div", { class: "ca-row", style: "margin-top:8px" },
+        btn("重新运行新手向导", () => { state.wizard = freshWizard(); state.wizard.mode = "welcome"; render(); }, { small: true }),
         btn("切换资料库", () => void run(async () => { resetBinding(); }), { small: true }),
         btn("解除绑定", () => void run(unbindLibrary), { small: true, danger: true }),
       ),
@@ -3955,6 +5460,7 @@ export default async function activate(ctx) {
       header,
       me.registered ? null : h("div", { class: "ca-banner ca-warn", text: "当前账号尚未登记为班级成员，请联系管理员登记或编辑你的云盘账号标识。" }),
       identityCard,
+      approvalPanel,
       compactLayout
         ? h("div", { class: "ca-roles-stack" },
             mainCol,
@@ -4008,7 +5514,9 @@ export default async function activate(ctx) {
     const content = [];
     if (state.error) content.push(h("div", { class: "ca-banner ca-error", text: state.error }));
     if (state.notice) content.push(h("div", { class: "ca-banner ca-ok", text: state.notice }));
-    content.push(binding ? renderMain() : renderSetup());
+    if (state.wizard && state.wizard.active) content.push(renderWizard());
+    else if (binding) content.push(renderMain());
+    else content.push(renderSetup());
     rootEl.append(h("div", { class: "ca-root" }, content, renderPickerOverlay(), renderAlbumPreviewOverlay(), renderResourcePreviewOverlay()));
   };
 

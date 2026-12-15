@@ -1,6 +1,6 @@
 # OneClass（OneTHU 班务插件，id: onethu.class-affairs）
 
-基于清华云盘群组资料库的班级班务插件。当前版本 **0.3.35**。
+基于清华云盘群组资料库的班级班务插件。当前版本 **0.4.0**。
 
 ## 功能
 
@@ -11,7 +11,8 @@
 - **班委会**（仅 `meeting.manage` 角色可见）：时间地点/状态/议程/行动项（支持 内容 | 负责人 | 截止）/决议/纪要；自动被识别为仅班委/班长/辅导员可见的班级日程；行动项一键转任务
 - **相册**：按活动自动创建的相册文件夹，支持上传/下载/图片预览；共同记忆条目在相册页内维护
 - **资料库**：文件资源管理器风格（左侧位置栏、面包屑、名称/大小/修改时间/类型列、点击进入文件夹或右侧预览文本/图片、上传文件、新建文件夹、删除、下载），并保留「资料索引」视图
-- **成员与角色**：按 `meta/roles.json` 能力模板 + `meta/members/*.json` 识别身份；批量添加群组成员（内部 `@auth.local` 标识）、登记成员、调整角色
+- **首次使用向导**：无需理解云盘，提供「创建新班级 / 加入已有班级」两条路径；创建自动生成班级空间与栏目；加入生成离线入班申请码（文字 + 二维码）
+- **成员与角色**：按 `meta/roles.json` 能力模板 + `meta/members/*.json` 识别身份；通过入班申请（粘贴申请码或上传二维码图片识别）、批量添加群组成员、登记成员、调整角色；显示并设置云盘群组 Owner/管理员
 - **问卷/报名**：外链元数据管理
 
 ## 页面顺序
@@ -25,4 +26,4 @@
 ## 宿主依赖
 
 `cloud.account/repos/list/search/download/stat/readText/readBase64/upload/share/mkdir/move/remove/writeText/uploadBytes/createRepo/groups/groupMembers/groupLibraries/createGroup/addGroupMembers/shareToGroup`，
-`ctx.registerCalendarSource`（`cal:source`），`registerTab({ primary, order })`，表单 `hintByValue/autoFillByValue`。
+`ctx.registerCalendarSource`（`cal:source`），`registerTab({ primary, order })`，表单 `hintByValue/autoFillByValue`，`cloud.setGroupAdmin`（设置云盘群组管理员）。

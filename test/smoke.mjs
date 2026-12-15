@@ -201,5 +201,27 @@ const calMemberNow = await calDef.getEvents({ startYmd: "2026-12-01", endYmd: "2
 assert.ok(!calMemberNow.some((e) => e.title.includes("班委会")), "meeting should be hidden in calendar for member role");
 assert.ok(calMemberNow.some((e) => e.title === "【活动】主题团日测试"), "public activity should remain in calendar for member role");
 
+// 申请码 / 二维码离线往返测试
+const Q = mod.OneClassQr;
+assert.ok(Q, "OneClassQr module should be exported for tests");
+const token = Q.encodeToken("52bff178ce344611a37ae8b7d73f849c@auth.local", "验证管理员");
+assert.ok(token.startsWith("OC1."), "request token should start with OC1.");
+const decoded = Q.decodeToken(token);
+assert.equal(decoded.accountId, "52bff178ce344611a37ae8b7d73f849c@auth.local", "token accountId roundtrip");
+assert.equal(decoded.displayName, "验证管理员", "token displayName roundtrip");
+const matrix = Q.qrMatrix(token);
+assert.equal(matrix.length, 33, "QR version 4 matrix should be 33x33");
+assert.equal(Q.decodeMatrix(matrix), token, "QR matrix roundtrip");
+const scale = 5, margin = 4, n = matrix.length, W = (n + margin * 2) * scale;
+const img = new Uint8ClampedArray(W * W * 4).fill(255);
+for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (matrix[y][x]) {
+  for (let dy = 0; dy < scale; dy++) for (let dx = 0; dx < scale; dx++) {
+    const px = (x + margin) * scale + dx, py = (y + margin) * scale + dy, i = (py * W + px) * 4;
+    img[i] = img[i + 1] = img[i + 2] = 0;
+  }
+}
+assert.equal(Q.decodeImageData({ width: W, height: W, data: img }), token, "QR image decode roundtrip");
+assert.throws(() => Q.decodeToken(token.slice(0, -2)), /校验失败|损坏|不完整/, "corrupted token should fail");
+
 dispose.dispose?.();
-console.log("class-affairs smoke OK:", writes.length, "writes,", calEvents.length, "calendar events");
+console.log("class-affairs smoke OK:", writes.length, "writes,", calEvents.length, "calendar events, QR/token OK");
