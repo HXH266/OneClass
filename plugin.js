@@ -1,7 +1,7 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "班务",
-  version: "0.3.9",
+  version: "0.3.10",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
@@ -375,6 +375,7 @@ export default async function activate(ctx) {
     calendarTermIdx: 0,
     memberSearch: "",
     memberRoleFilter: "all",
+    groupIdProbeDone: false,
   };
 
   const safeGet = (key, fallback = null) => {
@@ -511,6 +512,19 @@ export default async function activate(ctx) {
     };
   };
   const loadBinding = () => { binding = normalizeBinding(safeGet(KEY_BINDING)); };
+  const detectGroupIdForRepo = async (repoId) => {
+    if (!repoId || typeof api.cloud?.groups !== "function" || typeof api.cloud?.groupLibraries !== "function") return undefined;
+    try {
+      const groups = await api.cloud.groups();
+      for (const g of Array.isArray(groups) ? groups : []) {
+        try {
+          const libs = await api.cloud.groupLibraries(g.id);
+          if (Array.isArray(libs) && libs.some((l) => String(l.repoId || l.repo_id || "") === repoId)) return g.id;
+        } catch { /* 无权限查看该群组库则跳过 */ }
+      }
+    } catch { /* 群组接口不可用 */ }
+    return undefined;
+  };
   const can = (cap) => !!state.data?.me?.capabilities?.includes(cap);
 
   const mapLimit = async (items, limit, fn) => {
@@ -842,6 +856,16 @@ export default async function activate(ctx) {
       state.loading = false;
       saveCache(data);
       emitCalendarChange();
+      if (binding && !binding.groupId && !state.groupIdProbeDone) {
+        state.groupIdProbeDone = true;
+        void detectGroupIdForRepo(binding.repoId).then((gid) => {
+          if (gid && binding && binding.repoId === current.repoId && !binding.groupId) {
+            binding = { ...binding, groupId: gid };
+            safeSet(KEY_BINDING, binding);
+            render();
+          }
+        });
+      }
       render();
     } catch (e) {
       if (gen !== generation) return;
@@ -1127,6 +1151,7 @@ export default async function activate(ctx) {
       }, null, 2));
       await writeRecord("", "README.md", `# ${className} 班务库\n\n由 OneTHU 班务插件创建于 ${now}。\n\n- 云盘群组 ID：${g.id}\n- 维护人：${account.name || account.email || ""}\n- 数据组织见 meta/class.json 与 docs/class-affairs-cloud-drive.md\n`);
       safeSet(KEY_BINDING, tempBinding);
+      state.groupIdProbeDone = true;
       safeRemove(KEY_CACHE);
       state.tab = "overview";
       state.notice = `已创建班级工作区：群组「${groupName}」(ID ${g.id}) + 资料库「${binding.repoName}」。`;
@@ -1138,7 +1163,9 @@ export default async function activate(ctx) {
   };
 
   const chooseRepo = async (repo) => {
-    binding = { repoId: repo.id, repoName: repo.name, rootPath: "/" };
+    const gid = await detectGroupIdForRepo(repo.id);
+    binding = { repoId: repo.id, repoName: repo.name, rootPath: "/", ...(gid ? { groupId: gid } : {}) };
+    state.groupIdProbeDone = !!gid;
     safeSet(KEY_BINDING, binding);
     safeRemove(KEY_CACHE);
     state.data = null;
@@ -1154,6 +1181,7 @@ export default async function activate(ctx) {
   const resetBinding = () => {
     generation++;
     binding = null;
+    state.groupIdProbeDone = false;
     safeRemove(KEY_BINDING);
     safeRemove(KEY_CACHE);
     state.data = null;
