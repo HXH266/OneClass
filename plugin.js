@@ -1,7 +1,7 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "OneClass",
-  version: "0.4.3",
+  version: "0.4.4",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
@@ -5438,10 +5438,10 @@ export default async function activate(ctx) {
     );
 
     const joinSteps = h("ol", { class: "ca-guide-list" },
-      h("li", { text: "同学在「班级」未绑定页复制自己的云盘账号标识（@auth.local）。" }),
-      h("li", { text: "把标识发给辅导员/班长。" }),
-      h("li", { text: "管理员点击「添加群组成员」，粘贴标识列表（每行一个或逗号分隔）。" }),
-      h("li", { text: "加入后同学刷新插件，在资料库列表选择班级资料库即可。" }),
+      h("li", { text: "同学打开「班级 → 加入已有班级」，把申请码（文字或二维码）发给班长/辅导员。" }),
+      h("li", { text: "班委在「成员与角色 → 加入同学」中粘贴申请码，或上传/拖入二维码图片识别。" }),
+      h("li", { text: "确认后点击「全部通过」，同学会自动加入班级并登记为「同学」。" }),
+      h("li", { text: "同学点「我已发送，刷新班级」即可进入班级；之后可在成员列表调整角色或设为云盘管理员。" }),
     );
     const groupIdRow = h("div", { class: "ca-groupid" },
       h("span", { class: "ca-sub", text: "云盘群组 ID" }),
