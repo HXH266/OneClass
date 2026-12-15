@@ -2,7 +2,7 @@
  * 零依赖冒烟测试：mock DOM + mock ctx.onethu，验证班务插件核心渲染、写入流程、
  * 角色识别与插件日历源（含 audience 过滤 / 重复规则展开）。
  *
- * 运行：node plugins/onethu-class-affairs/test/smoke.mjs
+ * 运行：node test/smoke.mjs
  */
 import { pathToFileURL } from "node:url";
 import path from "node:path";
@@ -32,7 +32,7 @@ globalThis.document = {
   createTextNode: (t) => { const x = new FakeEl("#text"); x._text = t; return x; },
 };
 
-const pluginUrl = pathToFileURL(path.resolve("plugins/onethu-class-affairs/plugin.js")).href;
+const pluginUrl = new URL("../plugin.js", import.meta.url).href;
 const mod = await import(pluginUrl);
 
 const storage = new Map([["binding", { repoId: "repo1", repoName: "验证库", rootPath: "/", groupId: 58512 }]]);
