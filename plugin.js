@@ -1,9 +1,9 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "班务",
-  version: "0.3.0",
+  version: "0.3.1",
   author: "HXH266",
-  description: "基于清华云盘群组资料库的班级班务：公告、日程、任务、资料库、共同记忆、活动、会议与问卷外链，支持按角色注入 OneTHU 日历。",
+  description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
 };
 
@@ -29,18 +29,18 @@ const DEFAULT_ROLES = {
 };
 
 const DEFAULT_ACTIVITY_TEMPLATES = [
-  { id: "theme-league-day", label: "主题团日", category: "团日", description: "团支部主题教育活动：围绕时事热点与支部事业，可采用情景短剧、圆桌讨论、知识竞赛、联合支部等形式；融入党课小组元素可成为主题党团日。" },
-  { id: "party-league-day", label: "主题党团日", category: "团日", description: "党团共建的主题团日，包含党课小组/党支部元素（如理论1+1、读书分享、实践成果展示等）。" },
-  { id: "branch-cause", label: "支部事业", category: "团日", description: "团支部学期/学年重点事业活动，主题团日常围绕支部事业展开。" },
-  { id: "deep-root", label: "深根计划（入党积极分子）", category: "党课小组", description: "面向入党积极分子的“理论+实践”活动：参观校史馆/红色教育基地、共走红色专线、志愿服务、访谈调研、校外实践等；注意考勤、留存照片与活动总结。" },
-  { id: "guben-reading", label: "固本计划读书会", category: "读书会", description: "党课小组一学期精读一本书，一般至少两次集中读书分享会。" },
-  { id: "reading-club", label: "专题读书会", category: "读书会", description: "围绕指定书籍/文献的分享与讨论。" },
-  { id: "theory-1-1", label: "理论1+1", category: "理论学习", description: "与党支部联合开展的理论学习活动（主题党团日常与其互通）。" },
-  { id: "class-practice", label: "班团实践 / 学期中实践", category: "实践", description: "班团实践活动：校内外参观、社会调研、走访访谈、学期中实践等。" },
-  { id: "volunteer", label: "志愿服务", category: "志愿", description: "“清”年爱劳动、校园志愿服务、社区服务等。" },
-  { id: "class-meeting", label: "班会", category: "班会", description: "班级事务通知、总结与讨论。" },
-  { id: "committee-meeting", label: "班委会", category: "班委会", description: "班委例会、工作分工与议事。" },
-  { id: "class-activity", label: "班级团建 / 文体活动", category: "班级活动", description: "班级团建、出游、聚餐、文体比赛等。" },
+  { id: "theme-league-day", label: "主题团日", category: "团日", defaultStart: "14:00", defaultEnd: "16:00", audienceRoles: "", description: "团支部主题教育活动：围绕时事热点与支部事业，可采用情景短剧、圆桌讨论、知识竞赛、联合支部等形式；融入党课小组元素可成为主题党团日。" },
+  { id: "party-league-day", label: "主题党团日", category: "团日", defaultStart: "14:00", defaultEnd: "16:00", audienceRoles: "", description: "党团共建的主题团日，包含党课小组/党支部元素（如理论1+1、读书分享、实践成果展示等）。" },
+  { id: "branch-cause", label: "支部事业", category: "团日", defaultStart: "14:00", defaultEnd: "16:00", audienceRoles: "", description: "团支部学期/学年重点事业活动，主题团日常围绕支部事业展开。" },
+  { id: "deep-root", label: "深根计划（入党积极分子）", category: "党课小组", defaultStart: "09:00", defaultEnd: "12:00", audienceRoles: "", description: "面向入党积极分子的“理论+实践”活动：参观校史馆/红色教育基地、共走红色专线、志愿服务、访谈调研、校外实践等；注意考勤、留存照片与活动总结。" },
+  { id: "guben-reading", label: "固本计划读书会", category: "读书会", defaultStart: "19:00", defaultEnd: "21:00", audienceRoles: "", description: "党课小组一学期精读一本书，一般至少两次集中读书分享会。" },
+  { id: "reading-club", label: "专题读书会", category: "读书会", defaultStart: "19:00", defaultEnd: "21:00", audienceRoles: "", description: "围绕指定书籍/文献的分享与讨论。" },
+  { id: "theory-1-1", label: "理论1+1", category: "理论学习", defaultStart: "19:00", defaultEnd: "21:00", audienceRoles: "", description: "与党支部联合开展的理论学习活动（主题党团日常与其互通）。" },
+  { id: "class-practice", label: "班团实践 / 学期中实践", category: "实践", defaultStart: "09:00", defaultEnd: "17:00", audienceRoles: "", description: "班团实践活动：校内外参观、社会调研、走访访谈、学期中实践等。" },
+  { id: "volunteer", label: "志愿服务", category: "志愿", defaultStart: "09:00", defaultEnd: "11:00", audienceRoles: "", description: "“清”年爱劳动、校园志愿服务、社区服务等。" },
+  { id: "class-meeting", label: "班会", category: "班会", defaultStart: "19:00", defaultEnd: "20:30", audienceRoles: "", description: "班级事务通知、总结与讨论。" },
+  { id: "committee-meeting", label: "班委会", category: "班委会", defaultStart: "21:00", defaultEnd: "22:00", audienceRoles: "classLeader, committee, counselor", description: "班委例会、工作分工与议事。" },
+  { id: "class-activity", label: "班级团建 / 文体活动", category: "班级活动", defaultStart: "14:00", defaultEnd: "17:00", audienceRoles: "", description: "班级团建、出游、聚餐、文体比赛等。" },
   { id: "other", label: "其他活动", category: "其他", description: "" },
 ];
 
@@ -122,6 +122,20 @@ const CSS = `
 [data-plg="onethu.class-affairs"] .ca-file-row { display: flex; align-items: center; gap: 8px; justify-content: space-between; padding: 7px 10px; border: 1px solid var(--border-soft, #e5e7eb); border-radius: 8px; background: var(--surface, #fff); margin-bottom: 6px; }
 [data-plg="onethu.class-affairs"] .ca-file-btn { appearance: none; border: none; background: transparent; color: inherit; cursor: pointer; font: inherit; text-align: left; padding: 0; flex: 1; }
 [data-plg="onethu.class-affairs"] .ca-muted { color: var(--text-3, #6e7781); }
+[data-plg="onethu.class-affairs"] .ca-classcard { border: 1px solid var(--border-soft, #e5e7eb); border-radius: 16px; overflow: hidden; background: var(--surface, #fff); margin-bottom: 18px; box-shadow: var(--shadow-1, none); }
+[data-plg="onethu.class-affairs"] .ca-classbanner { height: 150px; background-size: cover; background-position: center; background-color: var(--surface-2, #eef2f7); }
+[data-plg="onethu.class-affairs"] .ca-classbanner-fallback { background: linear-gradient(135deg, var(--primary, #1f6feb), #7c3aed); }
+[data-plg="onethu.class-affairs"] .ca-classcard-body { display: flex; gap: 14px; align-items: flex-start; padding: 0 18px 16px; flex-wrap: wrap; margin-top: -34px; position: relative; }
+[data-plg="onethu.class-affairs"] .ca-classemblem { width: 76px; height: 76px; border-radius: 50%; object-fit: cover; border: 3px solid var(--surface, #fff); background: var(--surface, #fff); box-shadow: 0 2px 8px rgba(0,0,0,.12); flex: none; }
+[data-plg="onethu.class-affairs"] .ca-emblem-fallback { display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 700; color: #fff; background: linear-gradient(135deg, var(--primary, #1f6feb), #7c3aed); }
+[data-plg="onethu.class-affairs"] .ca-classinfo { flex: 1; min-width: 220px; padding-top: 40px; }
+[data-plg="onethu.class-affairs"] .ca-classname { font-size: 24px; font-weight: 750; line-height: 1.2; }
+[data-plg="onethu.class-affairs"] .ca-classsub { margin-top: 4px; color: var(--text-2, #57606a); font-size: 12.5px; }
+[data-plg="onethu.class-affairs"] .ca-classslogan { margin-top: 8px; font-size: 14px; font-weight: 600; color: var(--primary, #1f6feb); }
+[data-plg="onethu.class-affairs"] .ca-classdesc { margin-top: 6px; color: var(--text-1, #1f2328); font-size: 13px; white-space: pre-wrap; }
+[data-plg="onethu.class-affairs"] .ca-classactions { padding-top: 40px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+[data-plg="onethu.class-affairs"] .ca-album-grid { display: flex; gap: 10px; flex-wrap: wrap; }
+[data-plg="onethu.class-affairs"] .ca-album-photo { width: 160px; height: 120px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border-soft, #e5e7eb); }
 `;
 
 export default async function activate(ctx) {
@@ -405,6 +419,7 @@ export default async function activate(ctx) {
         if (Array.isArray(parsedTpl) && parsedTpl.length) {
           activityTemplates = parsedTpl.filter((t) => t && typeof t === "object" && t.id && t.label).map((t) => ({
             id: String(t.id), label: String(t.label), category: String(t.category || "活动"), description: String(t.description || ""),
+            defaultStart: String(t.defaultStart || "14:00"), defaultEnd: String(t.defaultEnd || "16:00"), audienceRoles: String(t.audienceRoles || ""),
           }));
         }
       } catch { /* 使用内置默认模板 */ }
@@ -550,6 +565,10 @@ export default async function activate(ctx) {
             resourceIds: Array.isArray(obj.resourceIds) ? obj.resourceIds.map(String) : [],
             summary: String(obj.summary || ""),
             organizer: String(obj.organizer || ""),
+            participants: String(obj.participants || ""),
+            plan: String(obj.plan || ""),
+            budget: String(obj.budget || ""),
+            signupUrl: String(obj.signupUrl || ""),
             createdAt: String(obj.createdAt || ""),
             revision: Number(obj.revision) || 0,
           };
@@ -566,6 +585,12 @@ export default async function activate(ctx) {
             agenda: Array.isArray(obj.agenda) ? obj.agenda : [],
             actionItems: Array.isArray(obj.actionItems) ? obj.actionItems : [],
             minutes: String(obj.minutes || ""),
+            decisions: String(obj.decisions || ""),
+            location: String(obj.location || ""),
+            start: String(obj.start || ""),
+            end: String(obj.end || ""),
+            eventId: String(obj.eventId || ""),
+            status: String(obj.status || "planned"),
             revision: Number(obj.revision) || 0,
           };
         }),
@@ -1076,13 +1101,15 @@ export default async function activate(ctx) {
   };
 
   /* ---------- 任务 ---------- */
-  const editTask = async (item) => {
+  const editTask = async (item, preset) => {
     if (!can("task.manage")) throw new Error("当前身份没有管理任务权限（task.manage）");
+    const activityIdDefault = item?.activityId || preset?.activityId || "";
     const f = await askForm(item ? "编辑任务" : "新建任务", [
-      { key: "title", label: "任务标题", required: true, default: item?.title || "" },
-      { key: "due", label: "截止日期（YYYY-MM-DD）", default: item?.due || "" },
+      { key: "title", label: "任务标题", required: true, default: item?.title || preset?.title || "" },
+      { key: "due", label: "截止日期（YYYY-MM-DD）", default: item?.due || preset?.due || "" },
       { key: "assignees", label: "负责人（成员 ID 或姓名，逗号分隔）", default: (item?.assignees || []).join(", ") },
       { key: "status", label: "状态", kind: "select", options: [{ value: "open", label: "进行中" }, { value: "done", label: "已完成" }], default: item?.status === "done" ? "done" : "open" },
+      { key: "activityId", label: "关联活动 ID（可选）", default: activityIdDefault },
       { key: "description", label: "说明", kind: "textarea", default: item?.description || "" },
     ]);
     if (!f) return;
@@ -1094,7 +1121,7 @@ export default async function activate(ctx) {
       id, title, status: String(f.status || "open"), due: String(f.due || "").trim(),
       assignees: String(f.assignees || "").split(",").map((s) => s.trim()).filter(Boolean),
       description: String(f.description || ""), createdBy: item?.createdBy || state.data?.me?.memberId || "",
-      source: item?.source || null, activityId: item?.activityId || "",
+      source: item?.source || null, activityId: String(f.activityId || "").trim(),
       updatedAt: new Date().toISOString(), revision: (Number(item?.revision) || 0) + 1, attachments: [],
     };
     if (item && !(await ensureNoConflict(`tasks/${fileName}`, item))) return;
@@ -1320,29 +1347,45 @@ export default async function activate(ctx) {
   };
 
   /* ---------- 活动 ---------- */
-  const editActivity = async (item) => {
+  const editActivity = async (item, presetTypeId) => {
     if (!can("activity.manage")) throw new Error("当前身份没有管理活动权限（activity.manage）");
     const templates = state.data?.activityTemplates?.length ? state.data.activityTemplates : DEFAULT_ACTIVITY_TEMPLATES;
     const tplOptions = templates.map((t) => ({ value: t.id, label: `${t.label}${t.category ? `（${t.category}）` : ""}` }));
-    const defaultType = templates.some((t) => t.id === item?.typeId) ? item.typeId : (templates[0]?.id || "other");
+    const defaultType = templates.some((t) => t.id === presetTypeId)
+      ? presetTypeId
+      : (templates.some((t) => t.id === item?.typeId) ? item.typeId : (templates[0]?.id || "other"));
+    const defaultTpl = templates.find((t) => t.id === defaultType) || templates[0] || { label: "活动", description: "" };
+    const hintByValue = Object.fromEntries(templates.map((t) => [t.id, `${t.category ? `【${t.category}】` : ""}${t.description || "（无模板说明）"}`]));
+    const autoFillByValue = Object.fromEntries(templates.map((t) => [t.id, {
+      title: t.label,
+      plan: t.description || "",
+      start: t.defaultStart || "14:00",
+      end: t.defaultEnd || "16:00",
+      audienceRoles: t.audienceRoles || "",
+    }]));
     const dateDefault = item?.date || item?.start?.slice(0, 10) || todayYmd();
-    const st = item?.start && item.start.includes("T") ? item.start.slice(11, 16) : "14:00";
-    const et = item?.end && item.end.includes("T") ? item.end.slice(11, 16) : "16:00";
-    const rolesText = (item?.audience?.roles || []).join(", ");
+    const st = item?.start && item.start.includes("T") ? item.start.slice(11, 16) : (item ? "14:00" : (defaultTpl.defaultStart || "14:00"));
+    const et = item?.end && item.end.includes("T") ? item.end.slice(11, 16) : (item ? "16:00" : (defaultTpl.defaultEnd || "16:00"));
+    const rolesText = (item?.audience?.roles || (item ? [] : String(defaultTpl.audienceRoles || "").split(",").map((x) => x.trim()).filter(Boolean)) || []).join(", ");
     const f = await askForm(item ? "编辑活动" : "新建活动", [
-      { key: "typeId", label: "活动类型（清华班团活动模板）", kind: "select", options: tplOptions, default: defaultType },
-      { key: "title", label: "活动名称（留空则使用类型名称）", default: item?.title || "" },
+      { key: "typeId", label: "活动类型（清华班团活动模板）", kind: "select", options: tplOptions, default: defaultType, hintByValue, autoFillByValue },
+      { key: "title", label: "活动名称（留空则使用类型名称）", default: item?.title || (item ? "" : defaultTpl.label) },
       { key: "date", label: "活动日期（YYYY-MM-DD）", default: dateDefault },
       { key: "start", label: "开始时间（HH:MM）", default: st },
       { key: "end", label: "结束时间（HH:MM）", default: et },
       { key: "allDay", label: "全天", kind: "select", options: [{ value: "false", label: "否" }, { value: "true", label: "是" }], default: item?.allDay ? "true" : "false" },
       { key: "location", label: "地点", default: item?.location || "" },
-      { key: "status", label: "状态", kind: "select", options: [{ value: "planned", label: "筹备中" }, { value: "held", label: "已举办" }, { value: "cancelled", label: "已取消" }], default: item?.status || "planned" },
-      { key: "audienceRoles", label: "面向角色（逗号分隔，如 member / classLeader,committee；留空=全班）", default: rolesText },
-      { key: "autoEvent", label: "自动创建/更新关联日程", kind: "select", options: [{ value: "true", label: "是（推荐）" }, { value: "false", label: "否" }], default: item?.eventId ? "true" : "true" },
+      { key: "organizer", label: "负责人 / 组织者", default: item?.organizer || state.data?.me?.displayName || "" },
+      { key: "participants", label: "参与对象 / 人员范围", default: item?.participants || "" },
+      { key: "status", label: "活动阶段", kind: "select", options: [{ value: "planned", label: "筹备中" }, { value: "signup", label: "报名中" }, { value: "held", label: "已举办" }, { value: "cancelled", label: "已取消" }], default: item?.status || "planned" },
+      { key: "audienceRoles", label: "日程受众角色（逗号分隔，如 member / classLeader,committee；留空=全班）", default: rolesText },
+      { key: "autoEvent", label: "自动创建/同步关联日程", kind: "select", options: [{ value: "true", label: "是（推荐）" }, { value: "false", label: "否" }], default: "true" },
+      { key: "plan", label: "活动流程 / 筹备方案", kind: "textarea", default: item?.plan || (item ? "" : (defaultTpl.description || "")) },
+      { key: "budget", label: "预算 / 物资", default: item?.budget || "" },
+      { key: "signupUrl", label: "报名 / 问卷链接（可选）", default: item?.signupUrl || "" },
       { key: "memoryIds", label: "关联记忆 ID（逗号分隔，可选）", default: (item?.memoryIds || []).join(", ") },
       { key: "resourceIds", label: "关联资料索引 ID（逗号分隔，可选）", default: (item?.resourceIds || []).join(", ") },
-      { key: "summary", label: "活动说明 / 总结", kind: "textarea", default: item?.summary || "" },
+      { key: "summary", label: "活动总结（活动后可补充）", kind: "textarea", default: item?.summary || "" },
     ]);
     if (!f) return;
     const typeId = String(f.typeId || defaultType);
@@ -1359,6 +1402,11 @@ export default async function activate(ctx) {
     const now = new Date().toISOString();
     const summary = String(f.summary || "");
     const location = String(f.location || "").trim();
+    const plan = String(f.plan || "");
+    const organizer = String(f.organizer || state.data?.me?.displayName || "").trim();
+    const participants = String(f.participants || "").trim();
+    const budget = String(f.budget || "").trim();
+    const signupUrl = String(f.signupUrl || "").trim();
     const autoEvent = String(f.autoEvent) !== "false";
     const meId = state.data?.me?.memberId || "";
     let eventId = item?.eventId || "";
@@ -1368,7 +1416,7 @@ export default async function activate(ctx) {
       const evFile = existingEv?.file || `evt-${eventId}.json`;
       const evObj = {
         id: eventId, uid: `onethu-act-${eventId}`, title,
-        description: summary || `${template.label}${location ? `（${location}）` : ""}`,
+        description: [template.label, plan, summary].filter(Boolean).join("\n").slice(0, 2000),
         start, end, allDay, timezone: "Asia/Shanghai", location,
         category: template.category || template.label,
         organizer: existingEv?.organizer || meId,
@@ -1394,10 +1442,10 @@ export default async function activate(ctx) {
       location, start, end, allDay,
       audience: roles.length ? { roles, members: [], exclude: [] } : null,
       eventId, albumFolder,
+      organizer, participants, plan, budget, signupUrl,
       memoryIds: String(f.memoryIds || "").split(",").map((s) => s.trim()).filter(Boolean),
       resourceIds: String(f.resourceIds || "").split(",").map((s) => s.trim()).filter(Boolean),
-      summary, organizer: item?.organizer || meId,
-      createdAt: item?.createdAt || now, updatedAt: now,
+      summary, createdAt: item?.createdAt || now, updatedAt: now,
       revision: (Number(item?.revision) || 0) + 1, deleted: false,
     };
     if (item && !(await ensureNoConflict(`activities/${fileName}`, item))) return;
@@ -1419,13 +1467,22 @@ export default async function activate(ctx) {
   const editMeeting = async (item) => {
     if (!can("meeting.manage")) throw new Error("当前身份没有管理会议权限（meeting.manage）");
     const agendaText = (item?.agenda || []).map((a) => a.title || a).join("\n");
-    const actionText = (item?.actionItems || []).map((a) => a.text || a).join("\n");
-    const f = await askForm(item ? "编辑班委会议" : "新建班委会议", [
+    const actionText = (item?.actionItems || []).map((a) => [a.text || a, a.assignee || "", a.due || ""].join(" | ").replace(/\s*\|\s*\|?\s*$/, "")).join("\n");
+    const dateDefault = item?.start?.slice(0, 10) || item?.date?.slice(0, 10) || todayYmd();
+    const st = item?.start && item.start.includes("T") ? item.start.slice(11, 16) : "21:00";
+    const et = item?.end && item.end.includes("T") ? item.end.slice(11, 16) : "22:00";
+    const f = await askForm(item ? "编辑班委会" : "新建班委会", [
       { key: "title", label: "会议名称", required: true, default: item?.title || "" },
-      { key: "date", label: "日期（YYYY-MM-DD 或 ISO）", default: item?.date?.slice(0, 10) || todayYmd() },
+      { key: "date", label: "日期（YYYY-MM-DD）", default: dateDefault },
+      { key: "start", label: "开始时间（HH:MM）", default: st },
+      { key: "end", label: "结束时间（HH:MM）", default: et },
+      { key: "location", label: "地点", default: item?.location || "" },
+      { key: "status", label: "状态", kind: "select", options: [{ value: "planned", label: "筹备中" }, { value: "held", label: "已召开" }, { value: "cancelled", label: "已取消" }], default: item?.status || "planned" },
       { key: "attendees", label: "参会人（逗号分隔）", default: (item?.attendees || []).join(", ") },
+      { key: "autoEvent", label: "自动创建/更新班委日历日程（仅班委可见）", kind: "select", options: [{ value: "true", label: "是（推荐）" }, { value: "false", label: "否" }], default: "true" },
       { key: "agenda", label: "议程（每行一项）", kind: "textarea", default: agendaText },
-      { key: "actionItems", label: "行动项（每行一项，可转为班务任务）", kind: "textarea", default: actionText },
+      { key: "actionItems", label: "行动项（每行一项，格式：内容 | 负责人 | 截止日期，可转为班务任务）", kind: "textarea", default: actionText },
+      { key: "decisions", label: "决议 / 需要落实的事项", kind: "textarea", default: item?.decisions || "" },
       { key: "minutes", label: "会议纪要（Markdown）", kind: "textarea", default: item?.minutes || "" },
     ]);
     if (!f) return;
@@ -1433,19 +1490,57 @@ export default async function activate(ctx) {
     if (!title) throw new Error("会议名称不能为空");
     const id = item?.id || newId();
     const fileName = item?.file || `mtg-${id}.json`;
+    const date = String(f.date || todayYmd()).slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("日期格式应为 YYYY-MM-DD");
+    const start = isoOf(date, String(f.start || "21:00"));
+    const end = isoOf(date, String(f.end || "22:00"));
+    const location = String(f.location || "").trim();
+    const status = String(f.status || "planned");
+    const autoEvent = String(f.autoEvent) !== "false";
+    const agenda = String(f.agenda || "").split("\n").map((s) => s.trim()).filter(Boolean).map((t) => ({ title: t, done: false }));
+    const actionItems = String(f.actionItems || "").split("\n").map((s) => s.trim()).filter(Boolean).map((line) => {
+      const parts = line.split("|").map((x) => x.trim());
+      return { text: parts[0] || line, assignee: parts[1] || "", due: parts[2] || "", taskId: null };
+    });
     const oldActions = Array.isArray(item?.actionItems) ? item.actionItems : [];
-    const actionItems = String(f.actionItems || "").split("\n").map((s) => s.trim()).filter(Boolean).map((text, i) => ({
-      text, assignee: oldActions[i]?.assignee || "", due: oldActions[i]?.due || "", taskId: oldActions[i]?.taskId || null,
-    }));
+    for (const a of actionItems) {
+      const old = oldActions.find((o) => o && o.text === a.text);
+      if (old?.taskId) a.taskId = old.taskId;
+    }
+    const decisions = String(f.decisions || "");
+    const minutes = String(f.minutes || "");
+    const meId = state.data?.me?.memberId || "";
+    const now = new Date().toISOString();
+    let eventId = item?.eventId || "";
+    if (autoEvent) {
+      if (!eventId) eventId = `mtg-${id}`;
+      const existingEv = state.data.events.find((e) => e.id === eventId);
+      const evFile = existingEv?.file || `evt-${eventId}.json`;
+      const evObj = {
+        id: eventId, uid: `onethu-mtg-${eventId}`, title,
+        description: [agenda.map((a, i) => `${i + 1}. ${a.title}`).join("\n"), decisions].filter(Boolean).join("\n\n").slice(0, 2000),
+        start, end, allDay: false, timezone: "Asia/Shanghai", location,
+        category: "班委会",
+        organizer: existingEv?.organizer || meId,
+        attendees: existingEv?.attendees || [],
+        audience: { roles: ["classLeader", "committee", "counselor"], members: [], exclude: [] },
+        recurrence: null, reminders: [], source: { type: "meeting", id }, attachments: [],
+        createdAt: existingEv?.createdAt || now, updatedAt: now,
+        author: existingEv?.author || meId,
+        revision: (Number(existingEv?.revision) || 0) + 1, deleted: false,
+      };
+      if (existingEv && !(await ensureNoConflict(`calendar/events/${evFile}`, existingEv))) return;
+      await writeRecord("calendar/events", evFile, JSON.stringify(evObj, null, 2));
+    }
     const obj = {
-      id, title, termId: state.data?.classInfo?.currentTermId || "", date: String(f.date || todayYmd()),
-      attendees: String(f.attendees || "").split(",").map((s) => s.trim()).filter(Boolean),
-      agenda: String(f.agenda || "").split("\n").map((s) => s.trim()).filter(Boolean).map((t) => ({ title: t, done: false })),
-      actionItems, minutes: String(f.minutes || ""), revision: (Number(item?.revision) || 0) + 1,
+      id, title, termId: state.data?.classInfo?.currentTermId || "", date, start, end, location, status,
+      eventId, attendees: String(f.attendees || "").split(",").map((s) => s.trim()).filter(Boolean),
+      agenda, actionItems, decisions, minutes,
+      createdAt: item?.createdAt || now, updatedAt: now, revision: (Number(item?.revision) || 0) + 1,
     };
     if (item && !(await ensureNoConflict(`meetings/${fileName}`, item))) return;
     await writeRecord("meetings", fileName, JSON.stringify(obj, null, 2));
-    state.notice = item ? "会议记录已更新" : "会议记录已创建";
+    state.notice = item ? `会议已更新${autoEvent ? "，班委日程已同步" : ""}` : `会议已创建${autoEvent ? "，已自动创建仅班委可见的日程" : ""}`;
     await reload();
   };
   const removeMeeting = async (item) => {
@@ -1554,6 +1649,119 @@ export default async function activate(ctx) {
     text: label,
   });
 
+  const canManageClass = () => can("class.manage") || can("role.manage");
+  const fileToDataUrl = (file) => new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => resolve(String(fr.result || ""));
+    fr.onerror = () => reject(fr.error || new Error("读取图片失败"));
+    fr.readAsDataURL(file);
+  });
+  const resizeImageFile = async (file, maxW, maxH, quality = 0.82) => {
+    const raw = await fileToDataUrl(file);
+    if (!/^image\//i.test(file.type || "")) throw new Error("请选择图片文件");
+    const img = await new Promise((resolve, reject) => {
+      const im = new Image();
+      im.onload = () => resolve(im);
+      im.onerror = () => reject(new Error("图片加载失败"));
+      im.src = raw;
+    });
+    const scale = Math.min(1, maxW / img.width, maxH / img.height);
+    const w = Math.max(1, Math.round(img.width * scale));
+    const h = Math.max(1, Math.round(img.height * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx2d = canvas.getContext && canvas.getContext("2d");
+    if (!ctx2d) return raw;
+    ctx2d.drawImage(img, 0, 0, w, h);
+    return canvas.toDataURL("image/jpeg", quality);
+  };
+  const writeClassInfo = async (patch) => {
+    const current = (state.data?.classInfo && typeof state.data.classInfo === "object") ? state.data.classInfo : {};
+    const next = { ...current, ...patch, schemaVersion: current.schemaVersion || 1 };
+    await writeRecord("meta", "class.json", JSON.stringify(next, null, 2));
+  };
+  const editClassProfile = async () => {
+    if (!canManageClass()) throw new Error("当前身份没有编辑班级信息权限（class.manage / role.manage）");
+    const info = state.data?.classInfo || {};
+    const f = await askForm("编辑班级信息", [
+      { key: "name", label: "班级名称", required: true, default: info.name || "" },
+      { key: "grade", label: "年级（如 2026级）", default: info.grade || "" },
+      { key: "currentTermId", label: "当前学期（如 2026-2027-1）", default: info.currentTermId || "" },
+      { key: "advisor", label: "辅导员 / 班主任", default: info.advisor || "" },
+      { key: "slogan", label: "班级口号 / 标语", default: info.slogan || "" },
+      { key: "description", label: "班级简介", kind: "textarea", default: info.description || "" },
+      { key: "bannerUrl", label: "Banner 图片 URL（可选）", default: info.bannerUrl && !String(info.bannerUrl).startsWith("data:") ? String(info.bannerUrl) : "" },
+      { key: "emblemUrl", label: "班徽图片 URL（可选）", default: info.emblemUrl && !String(info.emblemUrl).startsWith("data:") ? String(info.emblemUrl) : "" },
+    ]);
+    if (!f) return;
+    const name = String(f.name || "").trim();
+    if (!name) throw new Error("班级名称不能为空");
+    const patch = {
+      name, grade: String(f.grade || "").trim(), currentTermId: String(f.currentTermId || "").trim(),
+      advisor: String(f.advisor || "").trim(), slogan: String(f.slogan || "").trim(),
+      description: String(f.description || "").trim(),
+    };
+    if (String(f.bannerUrl || "").trim()) patch.bannerUrl = String(f.bannerUrl).trim();
+    else if (info.bannerUrl && !String(info.bannerUrl).startsWith("data:")) patch.bannerUrl = "";
+    if (String(f.emblemUrl || "").trim()) patch.emblemUrl = String(f.emblemUrl).trim();
+    else if (info.emblemUrl && !String(info.emblemUrl).startsWith("data:")) patch.emblemUrl = "";
+    await writeClassInfo(patch);
+    state.notice = "班级信息已更新";
+    await reload();
+  };
+  const uploadClassImage = async (kind, file) => {
+    if (!canManageClass()) { state.error = "当前身份没有编辑班级图片权限"; render(); return; }
+    if (!file) return;
+    state.uploading = true; state.error = ""; render();
+    try {
+      const dataUrl = kind === "banner" ? await resizeImageFile(file, 1200, 420, 0.8) : await resizeImageFile(file, 256, 256, 0.85);
+      if (dataUrl.length > 900000) throw new Error("图片过大，压缩后仍超过限制，请换小一点的图片");
+      await writeClassInfo(kind === "banner" ? { bannerUrl: dataUrl } : { emblemUrl: dataUrl });
+      state.notice = kind === "banner" ? "班级 Banner 已更新" : "班徽已更新";
+      await reload();
+    } catch (e) { state.error = friendlyError(e); }
+    finally { state.uploading = false; render(); }
+  };
+  const renderClassCard = () => {
+    const info = state.data?.classInfo || {};
+    const banner = info.bannerUrl || "";
+    const emblem = info.emblemUrl || "";
+    const manageable = canManageClass();
+    const subParts = [
+      info.grade ? `${info.grade}级` : "",
+      info.currentTermId ? `学期 ${info.currentTermId}` : "",
+      info.advisor ? `辅导员/班主任：${info.advisor}` : "",
+    ].filter(Boolean);
+    return h("section", { class: "ca-classcard" },
+      banner
+        ? h("div", { class: "ca-classbanner", style: `background-image:url("${String(banner).replace(/"/g, "%22")}")` })
+        : h("div", { class: "ca-classbanner ca-classbanner-fallback" }),
+      h("div", { class: "ca-classcard-body" },
+        emblem
+          ? h("img", { class: "ca-classemblem", src: emblem, alt: "班徽" })
+          : h("div", { class: "ca-classemblem ca-emblem-fallback", text: String(info.name || "班").slice(0, 1) }),
+        h("div", { class: "ca-classinfo" },
+          h("div", { class: "ca-classname", text: String(info.name || "未命名班级") }),
+          subParts.length ? h("div", { class: "ca-classsub", text: subParts.join(" · ") }) : null,
+          info.slogan ? h("div", { class: "ca-classslogan", text: `「${info.slogan}」` }) : null,
+          info.description ? h("div", { class: "ca-classdesc", text: info.description }) : null,
+        ),
+        h("div", { class: "ca-classactions" },
+          manageable ? btn("编辑班级信息", () => void run(editClassProfile), { small: true }) : null,
+          manageable ? h("label", { class: "ca-btn ca-small", style: "cursor:pointer" },
+            state.uploading ? "上传中…" : "换 Banner",
+            h("input", { type: "file", accept: "image/*", style: "display:none", disabled: state.uploading, onchange: (ev) => { const f = ev.target?.files?.[0]; if (f) void uploadClassImage("banner", f); ev.target.value = ""; } }),
+          ) : null,
+          manageable ? h("label", { class: "ca-btn ca-small", style: "cursor:pointer" },
+            state.uploading ? "上传中…" : "换班徽",
+            h("input", { type: "file", accept: "image/*", style: "display:none", disabled: state.uploading, onchange: (ev) => { const f = ev.target?.files?.[0]; if (f) void uploadClassImage("emblem", f); ev.target.value = ""; } }),
+          ) : null,
+        ),
+      ),
+    );
+  };
+
   const renderHeader = () => {
     const info = state.data?.classInfo;
     const name = info?.name ? String(info.name) : "";
@@ -1632,6 +1840,7 @@ export default async function activate(ctx) {
     const openTasks = d.tasks.filter((t) => !/done|closed|completed/i.test(t.status)).slice(0, 6);
     const recentMemories = d.memories.slice(0, 4);
     return h("div", {},
+      renderClassCard(),
       h("div", { class: "ca-stats" },
         [["公告", d.announcements.length], ["日程", d.events.length], ["任务", d.tasks.length], ["资料", d.resources.length], ["记忆", d.memories.length], ["活动", d.activities.length], ["会议", d.meetings.length], ["问卷", d.surveys.length]]
           .map(([label, num]) => h("div", { class: "ca-stat" }, h("div", { class: "ca-stat-num", text: String(num) }), h("div", { class: "ca-stat-label", text: label }))),
@@ -1812,7 +2021,8 @@ export default async function activate(ctx) {
       const ev = state.data.events.find((x) => x.id === a.eventId);
       const mems = (a.memoryIds || []).map((id) => state.data.memories.find((m) => m.id === id)).filter(Boolean);
       const res = (a.resourceIds || []).map((id) => state.data.resources.find((r) => r.id === id)).filter(Boolean);
-      const statusLabel = a.status === "held" ? "已举办" : a.status === "cancelled" ? "已取消" : "筹备中";
+      const linkedTasks = state.data.tasks.filter((t) => t.activityId === a.id);
+      const statusLabel = a.status === "held" ? "已举办" : a.status === "signup" ? "报名中" : a.status === "cancelled" ? "已取消" : "筹备中";
       return h("article", { class: "ca-card" },
         h("div", { class: "ca-card-head" },
           h("h3", { class: "ca-card-title", text: a.title }),
@@ -1822,19 +2032,34 @@ export default async function activate(ctx) {
           h("span", { class: "ca-tag", text: fmtDate(a.date) }),
           h("div", { class: "ca-card-actions" },
             btn("相册", () => void openAlbum(a), { small: true }),
+            can("task.manage") ? btn("筹备任务", () => void run(() => editTask(null, { activityId: a.id, title: `筹备：${a.title}` })), { small: true }) : null,
             can("activity.manage") ? btn("编辑", () => void run(() => editActivity(a)), { small: true }) : null,
             can("activity.manage") ? btn("删除", () => void run(() => removeActivity(a)), { small: true, danger: true }) : null,
           ),
         ),
+        h("div", { class: "ca-sub", text: [a.organizer ? `负责人：${a.organizer}` : "", a.participants ? `参与：${a.participants}` : ""].filter(Boolean).join(" · ") }),
+        a.plan ? h("div", { class: "ca-body", text: `流程 / 方案：\n${a.plan}` }) : null,
         a.summary ? h("div", { class: "ca-body", text: a.summary }) : null,
+        a.budget ? h("div", { class: "ca-sub", text: `预算 / 物资：${a.budget}` }) : null,
+        a.signupUrl ? h("div", { class: "ca-body" }, h("a", { class: "ca-link", href: a.signupUrl, target: "_blank", rel: "noreferrer", text: `报名/问卷：${a.signupUrl}` })) : null,
         h("div", { class: "ca-sub", text: ev ? `关联日程：${ev.title}（${fmtDateTime(ev.start)}${ev.location ? " · " + ev.location : ""}）` : (a.eventId ? `关联日程 ID：${a.eventId}` : "未关联日程") }),
         a.location && !ev ? h("div", { class: "ca-sub", text: `地点：${a.location}` }) : null,
         h("div", { class: "ca-sub", text: `相册目录：${albumFolderOf(a)}/` }),
+        linkedTasks.length ? h("div", { class: "ca-sub", text: `筹备任务：${linkedTasks.map((t) => `${t.title}${/done|closed|completed/i.test(t.status) ? "（已完成）" : ""}`).join("、")}` }) : null,
         mems.length ? h("div", { class: "ca-sub", text: `关联记忆：${mems.map((m) => m.title).join("、")}` }) : null,
         res.length ? h("div", { class: "ca-sub", text: `关联资料：${res.map((r) => r.title).join("、")}` }) : null,
       );
     }, { empty: "暂无活动记录", action: can("activity.manage") ? btn("新建活动", () => void run(() => editActivity(null)), { primary: true }) : null });
-    return h("div", {}, activitySection, renderSurveys());
+    const templates = state.data?.activityTemplates?.length ? state.data.activityTemplates : DEFAULT_ACTIVITY_TEMPLATES;
+    const templateSection = section("活动模板（清华班团常用类型）", templates, (t) => h("article", { class: "ca-card" },
+      h("div", { class: "ca-card-head" },
+        h("h3", { class: "ca-card-title", text: t.label }),
+        t.category ? h("span", { class: "ca-tag ca-pin", text: t.category }) : null,
+        can("activity.manage") ? h("div", { class: "ca-card-actions" }, btn("用此模板新建", () => void run(() => editActivity(null, t.id)), { small: true, primary: true })) : null,
+      ),
+      t.description ? h("div", { class: "ca-body", text: t.description }) : null,
+    ));
+    return h("div", {}, templateSection, activitySection, renderSurveys());
   };
 
   const renderAlbums = () => {
@@ -1902,9 +2127,13 @@ export default async function activate(ctx) {
         can("meeting.manage") ? btn("删除", () => void run(() => removeMeeting(m)), { small: true, danger: true }) : null,
       ),
     ),
+    h("span", { class: "ca-tag", text: m.status === "held" ? "已召开" : m.status === "cancelled" ? "已取消" : "筹备中" }),
+    h("div", { class: "ca-sub", text: [m.start ? fmtDateTime(m.start) : fmtDate(m.date), m.location].filter(Boolean).join(" · ") }),
+    m.eventId ? h("div", { class: "ca-sub", text: `班委日程 ID：${m.eventId}（仅班委可见）` }) : h("div", { class: "ca-sub", text: "未关联日程" }),
     m.attendees?.length ? h("div", { class: "ca-sub", text: `参会：${m.attendees.join("、")}` }) : null,
     m.agenda?.length ? h("div", { class: "ca-body", text: `议程：\n${m.agenda.map((x, i) => `${i + 1}. ${x.title || x}`).join("\n")}` }) : null,
-    m.actionItems?.length ? h("div", { class: "ca-body", text: `行动项：\n${m.actionItems.map((x, i) => `${i + 1}. ${x.text}${x.taskId ? "（已转任务）" : ""}`).join("\n")}` }) : null,
+    m.actionItems?.length ? h("div", { class: "ca-body", text: `行动项：\n${m.actionItems.map((x, i) => `${i + 1}. ${x.text}${x.assignee ? `（${x.assignee}${x.due ? ` · ${x.due}` : ""}）` : ""}${x.taskId ? " [已转任务]" : ""}`).join("\n")}` }) : null,
+    m.decisions ? h("div", { class: "ca-body", text: `决议：\n${m.decisions}` }) : null,
     m.actionItems?.some((x) => x && x.text && !x.taskId) && can("task.manage")
       ? h("div", { class: "ca-row" }, btn("行动项转任务", () => void run(() => meetingActionsToTasks(m)), { small: true, primary: true }))
       : null,
@@ -2077,7 +2306,7 @@ export default async function activate(ctx) {
     return `已刷新：公告 ${d?.announcements.length ?? 0} 条、日程 ${d?.events.length ?? 0} 条、任务 ${d?.tasks.length ?? 0} 条、资料 ${d?.resources.length ?? 0} 条、记忆 ${d?.memories.length ?? 0} 条。`;
   });
 
-  ctx.log?.("onethu.class-affairs 已加载（班务插件 0.2.0）");
+  ctx.log?.("onethu.class-affairs 已加载（班务插件 0.3.0）");
 
   return {
     dispose() {
