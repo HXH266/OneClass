@@ -1,7 +1,7 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "班务",
-  version: "0.3.7",
+  version: "0.3.8",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
@@ -269,7 +269,7 @@ const CSS = `
 [data-plg="onethu.class-affairs"] .ca-guide-list { margin: 6px 0 0; padding-left: 18px; color: var(--text-2, #57606a); line-height: 1.6; }
 [data-plg="onethu.class-affairs"] .ca-roles-layout { display: flex; gap: 14px; align-items: flex-start; }
 [data-plg="onethu.class-affairs"] .ca-roles-stack { display: flex; flex-direction: column; gap: 10px; }
-[data-plg="onethu.class-affairs"] .ca-roles-bottom { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
+[data-plg="onethu.class-affairs"] .ca-roles-bottom { display: flex; flex-direction: column; gap: 10px; }
 [data-plg="onethu.class-affairs"] .ca-roles-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 [data-plg="onethu.class-affairs"] .ca-roles-side { width: 300px; flex: none; display: flex; flex-direction: column; gap: 10px; position: sticky; top: 10px; max-height: calc(100vh - 110px); overflow-y: auto; padding-right: 2px; }
 [data-plg="onethu.class-affairs"] .ca-side-card { border: 1px solid var(--border-soft, #e5e7eb); border-radius: 12px; background: var(--surface, #fff); padding: 12px; }
