@@ -1,7 +1,7 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "OneClass",
-  version: "0.4.12",
+  version: "0.4.13",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
@@ -5009,21 +5009,32 @@ export default async function activate(ctx) {
       touchX = null;
       if (Math.abs(dx) > 45) go(dx < 0 ? 1 : -1);
     };
-    // 宿主顶栏/底栏有独立层叠上下文，fixed 灯箱会被它们盖住：按宿主内容区计算安全边距，确保关闭按钮可见
+    // 宿主顶栏/底栏有独立层叠上下文，fixed 灯箱会被它们盖住：探测宿主固定顶/底栏高度作为安全边距
     let safeTop = 0;
     let safeBottom = 0;
     try {
-      const hostEl = rootEl && typeof rootEl.closest === "function" ? (rootEl.closest(".plg-tab-page") || rootEl) : null;
-      const r = hostEl && typeof hostEl.getBoundingClientRect === "function" ? hostEl.getBoundingClientRect() : null;
       const vh = typeof window !== "undefined" ? (window.innerHeight || 0) : 0;
       const vw = typeof window !== "undefined" ? (window.innerWidth || 0) : 0;
-      if (r && r.height > 100) {
-        safeTop = Math.max(0, Math.round(r.top) + 6);
-        if (vh) safeBottom = Math.max(0, Math.round(vh - r.bottom) + 6);
+      if (typeof document !== "undefined" && vh && vw) {
+        let topBottom = 0;
+        let botTop = vh;
+        for (const el of document.querySelectorAll("body *")) {
+          if (el.closest && el.closest(".ca-root")) continue;
+          let cs;
+          try { cs = getComputedStyle(el); } catch { continue; }
+          if (cs.position !== "fixed" && cs.position !== "sticky") continue;
+          if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0) continue;
+          const r = el.getBoundingClientRect();
+          if (r.width < vw * 0.4 || r.height < 8 || r.height > 240) continue;
+          if (r.bottom <= vh / 2 && r.top >= -10) topBottom = Math.max(topBottom, r.bottom);
+          else if (r.top >= vh / 2 && r.bottom >= vh - 8) botTop = Math.min(botTop, r.top);
+        }
+        if (topBottom > 0) safeTop = Math.round(topBottom + 6);
+        if (botTop < vh) safeBottom = Math.round(vh - botTop + 6);
       }
       if (vw && vw <= 640) {
-        safeTop = Math.max(safeTop, 66);
-        safeBottom = Math.max(safeBottom, 112);
+        if (!safeTop) safeTop = 66;
+        if (!safeBottom) safeBottom = 112;
       }
     } catch { /* 使用默认铺满 */ }
     return h("div", { class: "ca-preview-backdrop ca-lightbox-backdrop", onclick: (ev) => { if (ev.target === ev.currentTarget) close(); } },
