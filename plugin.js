@@ -1,7 +1,7 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "OneClass",
-  version: "0.4.0",
+  version: "0.4.1",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
@@ -405,8 +405,56 @@ const CSS = `
 [data-plg="onethu.class-affairs"] .ca-preview-nav.prev { left: 8px; }
 [data-plg="onethu.class-affairs"] .ca-preview-nav.next { right: 8px; }
 [data-plg="onethu.class-affairs"] .ca-preview-text { margin: 0; padding: 14px 16px; overflow: auto; white-space: pre-wrap; word-break: break-word; font-size: 13px; line-height: 1.6; font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); background: var(--surface, #fff); color: var(--text-1, #212120); max-height: calc(90vh - 70px); }
-`;
 
+
+
+
+
+/* wizard / join / approval */
+[data-plg="onethu.class-affairs"] .ca-wizard { max-width: 760px; margin: 6px auto 30px; display: flex; flex-direction: column; gap: 14px; }
+[data-plg="onethu.class-affairs"] .ca-wizard-hero { text-align: center; padding: 18px 12px 6px; }
+[data-plg="onethu.class-affairs"] .ca-wizard-badge { display: inline-block; padding: 3px 12px; border-radius: 999px; background: var(--primary, #1f6feb); color: #fff; font-size: 12px; font-weight: 600; margin-bottom: 10px; letter-spacing: .02em; }
+[data-plg="onethu.class-affairs"] .ca-wizard-title { margin: 0 0 6px; font-size: 24px; font-weight: 750; letter-spacing: -.01em; }
+[data-plg="onethu.class-affairs"] .ca-wizard-desc { margin: 0 0 12px; color: var(--text-2, #50504b); font-size: 13.5px; line-height: 1.65; }
+[data-plg="onethu.class-affairs"] .ca-wizard-steps { font-size: 12px; color: var(--text-3, #6e7781); }
+[data-plg="onethu.class-affairs"] .ca-wizard-card { background: var(--ca-card-bg, #fff); border: 1px solid var(--ca-card-border, var(--border-soft)); border-radius: 18px; padding: 22px; box-shadow: var(--ca-card-shadow, none); display: flex; flex-direction: column; gap: 12px; }
+[data-plg="onethu.class-affairs"] .ca-wizard-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+[data-plg="onethu.class-affairs"] .ca-wizard-choice { text-align: left; display: flex; flex-direction: column; gap: 7px; padding: 20px 18px; border-radius: 16px; border: 1px solid var(--ca-card-border, var(--border-soft)); background: var(--ca-card-bg, #fff); color: var(--text-1, #212120); cursor: pointer; box-shadow: var(--ca-card-shadow, none); transition: transform .12s ease, border-color .12s ease, box-shadow .12s ease; }
+[data-plg="onethu.class-affairs"] .ca-wizard-choice:hover { border-color: var(--primary, #1f6feb); transform: translateY(-1px); box-shadow: 0 4px 16px rgba(0,0,0,.08); }
+[data-plg="onethu.class-affairs"] .ca-wizard-choice strong { font-size: 17px; }
+[data-plg="onethu.class-affairs"] .ca-wizard-choice span { font-size: 12.5px; color: var(--text-2, #50504b); line-height: 1.6; }
+[data-plg="onethu.class-affairs"] .ca-wizard-choice.is-primary { border-color: var(--primary, #1f6feb); background: linear-gradient(135deg, color-mix(in srgb, var(--primary, #1f6feb) 8%, var(--surface, #fff)), var(--surface, #fff)); }
+[data-plg="onethu.class-affairs"] .ca-wizard-field { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: var(--text-2, #50504b); }
+[data-plg="onethu.class-affairs"] .ca-wizard-field .ca-inp { min-width: 0; width: 100%; padding: 8px 11px; font-size: 13.5px; }
+[data-plg="onethu.class-affairs"] .ca-wizard-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+[data-plg="onethu.class-affairs"] .ca-wizard-account { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12px; border-radius: 10px; padding: 9px 12px; border: 1px solid var(--border-soft, #e5e7eb); background: var(--surface-2, #f6f8fa); color: var(--text-2, #50504b); }
+[data-plg="onethu.class-affairs"] .ca-wizard-account.is-warn { border-color: var(--amber, #9a6700); background: rgba(154,103,0,.06); color: #7a4b00; }
+[data-plg="onethu.class-affairs"] .ca-wizard-ops { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+[data-plg="onethu.class-affairs"] .ca-wizard-progress { display: flex; flex-direction: column; gap: 10px; margin: 6px 0; }
+[data-plg="onethu.class-affairs"] .ca-wizard-progress-item { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--text-2, #50504b); }
+[data-plg="onethu.class-affairs"] .ca-wizard-dot { display: inline-flex; width: 22px; height: 22px; border-radius: 50%; align-items: center; justify-content: center; background: var(--surface-2, #f6f8fa); border: 1px solid var(--border, #d0d7de); font-size: 11px; flex: none; }
+[data-plg="onethu.class-affairs"] .ca-wizard-progress-item.is-ok .ca-wizard-dot { background: #16a34a; border-color: #16a34a; color: #fff; }
+[data-plg="onethu.class-affairs"] .ca-wizard-advanced { background: var(--ca-card-bg, #fff); border: 1px solid var(--ca-card-border, var(--border-soft)); border-radius: 12px; padding: 10px 14px; }
+[data-plg="onethu.class-affairs"] .ca-invite-box { background: var(--surface-2, #f6f8fa); border: 1px dashed var(--border, #d0d7de); border-radius: 12px; padding: 12px 14px; }
+[data-plg="onethu.class-affairs"] .ca-invite-text { white-space: pre-wrap; font-size: 13px; line-height: 1.65; margin-top: 4px; }
+[data-plg="onethu.class-affairs"] .ca-join-panel { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; padding: 16px; border: 1px solid var(--border-soft, #e5e7eb); border-radius: 14px; background: var(--surface-2, #f8fafc); }
+[data-plg="onethu.class-affairs"] .ca-join-qr { flex: none; background: #fff; padding: 8px; border-radius: 12px; border: 1px solid var(--border-soft, #e5e7eb); box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+[data-plg="onethu.class-affairs"] .ca-qr-img { display: block; width: 194px; height: 194px; max-width: 100%; }
+[data-plg="onethu.class-affairs"] .ca-join-info { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 9px; }
+[data-plg="onethu.class-affairs"] .ca-join-code-box { background: var(--surface, #fff); border: 1px solid var(--border-soft, #e5e7eb); border-radius: 10px; padding: 9px 11px; }
+[data-plg="onethu.class-affairs"] .ca-join-code { display: block; font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; word-break: break-all; line-height: 1.55; }
+[data-plg="onethu.class-affairs"] .ca-wizard-matches { display: flex; flex-direction: column; gap: 8px; }
+[data-plg="onethu.class-affairs"] .ca-approval-panel { margin-bottom: 14px; }
+[data-plg="onethu.class-affairs"] .ca-approval-list { display: flex; flex-direction: column; gap: 5px; margin-top: 8px; }
+[data-plg="onethu.class-affairs"] .ca-approval-item { font-size: 12.5px; padding: 6px 9px; border-radius: 7px; background: var(--surface-2, #f6f8fa); }
+[data-plg="onethu.class-affairs"] .ca-approval-item.is-error { color: var(--red, #b42318); background: rgba(209,36,47,.06); }
+@media (max-width: 640px) {
+  [data-plg="onethu.class-affairs"] .ca-wizard-choices, [data-plg="onethu.class-affairs"] .ca-wizard-grid { grid-template-columns: 1fr; }
+  [data-plg="onethu.class-affairs"] .ca-join-panel { flex-direction: column; align-items: stretch; }
+  [data-plg="onethu.class-affairs"] .ca-join-qr { align-self: center; }
+}
+
+`;
 
 /* ═════════ OneClass 申请码 / 二维码（纯本地，零外部依赖） ═════════ */
 const OneClassQr = (() => {
@@ -3925,7 +3973,7 @@ export default async function activate(ctx) {
   const renderWizardAccountLine = () => {
     const acct = state.account;
     if (acct?.email) {
-      return h("div", { class: "ca-wizard-account is-ok" }, `已连接：${acct.name || acct.email}（${acct.email}）`);
+      return h("div", { class: "ca-wizard-account is-ok" }, `已连接：${acct.name || "当前账号"}`);
     }
     return h("div", { class: "ca-wizard-account is-warn" },
       h("span", { text: "尚未连接清华账号，需要先连接账号才能同步班级数据。" }),
@@ -4044,7 +4092,7 @@ export default async function activate(ctx) {
         token ? h("div", { class: "ca-join-panel" },
           h("div", { class: "ca-join-qr" }, qrSrc ? h("img", { src: qrSrc, alt: "入班申请二维码", class: "ca-qr-img" }) : null),
           h("div", { class: "ca-join-info" },
-            h("div", { class: "ca-sub", text: `申请人：${state.account.name || "同学"}（${state.account.email}）` }),
+            h("div", { class: "ca-sub", text: `申请人：${state.account.name || "同学"}` }),
             h("div", { class: "ca-join-code-box" }, h("code", { class: "ca-join-code", text: token })),
             h("div", { class: "ca-row" },
               btn("复制申请码", () => void copyText(token), { primary: true }),
