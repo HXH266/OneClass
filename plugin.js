@@ -1457,9 +1457,9 @@ export default async function activate(ctx) {
   };
   const removeActivity = async (item) => {
     if (!can("activity.manage")) throw new Error("当前身份没有管理活动权限");
-    if (!(await confirmAsk(`删除活动记录「${item.title}」？（关联日程与相册文件夹会保留）`, { danger: true, title: "删除活动记录", confirmText: "删除" }))) return;
+    if (!(await confirmAsk(`删除活动「${item.title}」？（关联日程与相册文件夹会保留）`, { danger: true, title: "删除活动", confirmText: "删除" }))) return;
     await deleteRecord(`activities/${item.file}`);
-    state.notice = "活动记录已删除（关联日程与相册保留）";
+    state.notice = "活动已删除（关联日程与相册保留）";
     await reload();
   };
 
@@ -1547,7 +1547,7 @@ export default async function activate(ctx) {
     if (!can("meeting.manage")) throw new Error("当前身份没有管理会议权限");
     if (!(await confirmAsk(`删除会议「${item.title}」？`, { danger: true, title: "删除会议", confirmText: "删除" }))) return;
     await deleteRecord(`meetings/${item.file}`);
-    state.notice = "会议记录已删除";
+    state.notice = "班委会已删除";
     await reload();
   };
   const meetingActionsToTasks = async (meeting) => {
@@ -2017,7 +2017,7 @@ export default async function activate(ctx) {
   ), { empty: "暂无共同记忆", action: can("memory.publish") ? btn("发布记忆", () => void run(() => editMemory(null)), { primary: true }) : null });
 
   const renderActivities = () => {
-    const activitySection = section("活动记录", state.data.activities, (a) => {
+    const activitySection = section("班级活动", state.data.activities, (a) => {
       const ev = state.data.events.find((x) => x.id === a.eventId);
       const mems = (a.memoryIds || []).map((id) => state.data.memories.find((m) => m.id === id)).filter(Boolean);
       const res = (a.resourceIds || []).map((id) => state.data.resources.find((r) => r.id === id)).filter(Boolean);
@@ -2049,7 +2049,7 @@ export default async function activate(ctx) {
         mems.length ? h("div", { class: "ca-sub", text: `关联记忆：${mems.map((m) => m.title).join("、")}` }) : null,
         res.length ? h("div", { class: "ca-sub", text: `关联资料：${res.map((r) => r.title).join("、")}` }) : null,
       );
-    }, { empty: "暂无活动记录", action: can("activity.manage") ? btn("新建活动", () => void run(() => editActivity(null)), { primary: true }) : null });
+    }, { empty: "暂无活动", action: can("activity.manage") ? btn("新建活动", () => void run(() => editActivity(null)), { primary: true }) : null });
     const templates = state.data?.activityTemplates?.length ? state.data.activityTemplates : DEFAULT_ACTIVITY_TEMPLATES;
     const templateSection = section("活动模板（清华班团常用类型）", templates, (t) => h("article", { class: "ca-card" },
       h("div", { class: "ca-card-head" },
@@ -2118,7 +2118,7 @@ export default async function activate(ctx) {
     render();
   };
 
-  const renderMeetings = () => section("班委会议", state.data.meetings, (m) => h("article", { class: "ca-card" },
+  const renderMeetings = () => section("班委会", state.data.meetings, (m) => h("article", { class: "ca-card" },
     h("div", { class: "ca-card-head" },
       h("h3", { class: "ca-card-title", text: m.title }),
       h("span", { class: "ca-tag", text: fmtDate(m.date) }),
@@ -2138,7 +2138,7 @@ export default async function activate(ctx) {
       ? h("div", { class: "ca-row" }, btn("行动项转任务", () => void run(() => meetingActionsToTasks(m)), { small: true, primary: true }))
       : null,
     m.minutes ? h("div", { class: "ca-body", text: `纪要：\n${m.minutes}` }) : null,
-  ), { empty: "暂无班委会议记录", action: can("meeting.manage") ? btn("新建会议记录", () => void run(() => editMeeting(null)), { primary: true }) : null });
+  ), { empty: "暂无班委会", action: can("meeting.manage") ? btn("新建班委会", () => void run(() => editMeeting(null)), { primary: true }) : null });
 
   const renderSurveys = () => section("问卷 / 报名链接", state.data.surveys, (s) => h("article", { class: "ca-card" },
     h("div", { class: "ca-card-head" },
