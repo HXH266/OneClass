@@ -1,7 +1,7 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "OneClass",
-  version: "0.3.33",
+  version: "0.3.34",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
@@ -3978,7 +3978,7 @@ export default async function activate(ctx) {
     title: "班级",
     primary: true,
     order: 20,
-    iconSvg: '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="12" height="11" rx="2"/><path d="M2 6.5h12M5 2v2.5M11 2v2.5M5 9.5h3M5 11.8h5"/></svg>',
+    iconSvg: '<svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor"><circle cx="8" cy="5.1" r="2.1"/><path d="M4 12.7c0-2.4 1.8-4.2 4-4.2s4 1.8 4 4.2v.8H4z"/><g opacity=".68"><circle cx="3" cy="6.4" r="1.4"/><path d="M.8 11.3c0-1.5 1-2.6 2.3-2.6.4 0 .8.1 1.1.3-.5.8-.8 1.7-.8 2.8v.7H.8z"/><circle cx="13" cy="6.4" r="1.4"/><path d="M15.2 11.3c0-1.5-1-2.6-2.3-2.6-.4 0-.8.1-1.1.3.5.8.8 1.7.8 2.8v.7h2.6z"/></g></svg>',
   });
   ctx.registerCss(CSS);
   unsubscribeTab = api.ui.onTabReady(TAB_PAGE, onTabReady);

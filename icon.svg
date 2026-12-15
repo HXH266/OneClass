@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="OneClass">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5b21b6"/>
+      <stop offset="0.55" stop-color="#6d28d9"/>
+      <stop offset="1" stop-color="#8b5cf6"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="0" y1="0" x2="0.9" y2="0.9">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".30"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="30" fill="url(#bg)"/>
+  <rect x="6" y="6" width="116" height="116" rx="30" fill="url(#glow)"/>
+  <g fill="#ffffff" opacity=".84">
+    <circle cx="34" cy="53" r="10"/>
+    <rect x="16" y="67" width="34" height="35" rx="17"/>
+    <circle cx="94" cy="53" r="10"/>
+    <rect x="78" y="67" width="34" height="35" rx="17"/>
+  </g>
+  <g fill="#ffffff">
+    <circle cx="64" cy="43" r="13"/>
+    <rect x="40" y="59" width="48" height="45" rx="22"/>
+  </g>
+  <path d="M101 21l2.8 6.8 6.8 2.8-6.8 2.8-2.8 6.8-2.8-6.8-6.8-2.8 6.8-2.8z" fill="#fde68a"/>
+</svg>
