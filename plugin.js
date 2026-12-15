@@ -1,7 +1,7 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "班务",
-  version: "0.3.4",
+  version: "0.3.5",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
@@ -204,7 +204,7 @@ const CSS = `
 [data-plg="onethu.class-affairs"] .ca-tl-allday-chip { appearance: none; border: none; border-left: 3px solid #7c3aed; background: rgba(124,58,237,.1); color: var(--text-1, #1f2328); border-radius: 5px; padding: 2px 5px; font-size: 11px; text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 [data-plg="onethu.class-affairs"] .ca-tl-allday-chip.is-event { border-left-color: #1fa487; background: rgba(31,164,135,.1); }
 [data-plg="onethu.class-affairs"] .ca-tl-allday-chip.is-meeting { border-left-color: #d97706; background: rgba(217,119,6,.12); }
-[data-plg="onethu.class-affairs"] .ca-tl-scroll { overflow: auto; max-height: 720px; }
+[data-plg="onethu.class-affairs"] .ca-tl-scroll { overflow: auto; max-height: 620px; }
 [data-plg="onethu.class-affairs"] .ca-tl-inner { min-width: 680px; }
 [data-plg="onethu.class-affairs"] .ca-tl-dayhead { position: sticky; top: 0; z-index: 5; display: flex; background: var(--surface, #fff); border-bottom: 1px solid var(--border, #d0d7de); }
 [data-plg="onethu.class-affairs"] .ca-tl-gutter-head { width: 52px; flex: none; }
@@ -215,9 +215,9 @@ const CSS = `
 [data-plg="onethu.class-affairs"] .ca-tl-day-cell.is-today { color: var(--primary, #1f6feb); }
 [data-plg="onethu.class-affairs"] .ca-tl-day-cell.is-today small { color: var(--primary, #1f6feb); }
 [data-plg="onethu.class-affairs"] .ca-tl-main { display: flex; }
-[data-plg="onethu.class-affairs"] .ca-tl-gutter { width: 52px; flex: none; position: relative; height: 840px; }
+[data-plg="onethu.class-affairs"] .ca-tl-gutter { width: 52px; flex: none; position: relative; height: 560px; }
 [data-plg="onethu.class-affairs"] .ca-tl-gutter-label { position: absolute; right: 6px; font-size: 10.5px; color: var(--text-3, #6e7781); font-variant-numeric: tabular-nums; }
-[data-plg="onethu.class-affairs"] .ca-tl-canvas { position: relative; flex: 1; height: 840px; min-width: 0; }
+[data-plg="onethu.class-affairs"] .ca-tl-canvas { position: relative; flex: 1; height: 560px; min-width: 0; }
 [data-plg="onethu.class-affairs"] .ca-tl-col { position: absolute; top: 0; height: 100%; border-left: 1px solid var(--border-soft, #e5e7eb); }
 [data-plg="onethu.class-affairs"] .ca-tl-col:nth-of-type(1) { border-left: none; }
 [data-plg="onethu.class-affairs"] .ca-tl-col.is-today { background: rgba(31,111,235,.05); }
