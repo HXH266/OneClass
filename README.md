@@ -15,6 +15,24 @@
 - **成员与角色**：按 `meta/roles.json` 能力模板 + `meta/members/*.json` 识别身份；通过入班申请（粘贴申请码、上传/拖入/粘贴二维码图片、移动端拍照或摄像头扫码识别）、批量添加群组成员、登记成员、调整角色；显示并设置云盘群组 Owner/管理员
 - **问卷/报名**：外链元数据管理
 
+## 画廊
+
+| 班级总览 | 班级画廊 |
+| --- | --- |
+| ![班级总览](gallery/01-overview.png) | ![班级画廊](gallery/02-gallery.png) |
+
+| 全屏灯箱 | 活动详情 |
+| --- | --- |
+| ![全屏灯箱](gallery/03-lightbox.png) | ![活动详情](gallery/04-activity.png) |
+
+| 成员与加入同学 | 首次使用向导 |
+| --- | --- |
+| ![成员与加入同学](gallery/05-members-join.png) | ![首次使用向导](gallery/06-onboarding.png) |
+
+| 移动端 |
+| --- |
+| <img src="gallery/07-mobile.png" width="260" alt="移动端总览" /> |
+
 ## 页面顺序
 
 总览 · 公告 · 活动 · 日程 · 班委会（仅班委显示）· 相册 · 资料库 · 成员与角色

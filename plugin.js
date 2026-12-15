@@ -5,6 +5,18 @@ export const manifest = {
   author: "HXH266",
   description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
+  logo: "icon.svg",
+  thumbnail: "icon.svg",
+  repo: "https://github.com/HXH266/OneClass",
+  screenshots: [
+    "gallery/01-overview.png",
+    "gallery/02-gallery.png",
+    "gallery/03-lightbox.png",
+    "gallery/04-activity.png",
+    "gallery/05-members-join.png",
+    "gallery/06-onboarding.png",
+    "gallery/07-mobile.png",
+  ],
 };
 
 const PLUGIN_ID = manifest.id;
