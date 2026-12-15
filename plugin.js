@@ -1,7 +1,7 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "班务",
-  version: "0.3.24",
+  version: "0.3.25",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
@@ -333,13 +333,13 @@ const CSS = `
 [data-plg="onethu.class-affairs"] .ca-info-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 [data-plg="onethu.class-affairs"] .ca-icon-btn { border: none; background: transparent; color: var(--text-3, #6e7781); cursor: pointer; padding: 1px 4px; border-radius: 5px; font-size: 12px; line-height: 1.2; }
 [data-plg="onethu.class-affairs"] .ca-icon-btn:hover { background: var(--hover, rgba(127,127,127,.1)); color: var(--text-1, #212120); }
-[data-plg="onethu.class-affairs"] .ca-info-item.is-editing { background: var(--surface, #fff); border: 1px solid var(--border, #d0d7de); grid-column: 1 / -1; }
-[data-plg="onethu.class-affairs"] .ca-inline-edit { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 5px; }
-[data-plg="onethu.class-affairs"] .ca-inline-edit .ca-inp { min-width: 120px; padding: 4px 7px; font-size: 12.5px; flex: 1 1 120px; }
-[data-plg="onethu.class-affairs"] .ca-inline-edit input[type="date"], [data-plg="onethu.class-affairs"] .ca-inline-edit input[type="time"] { flex: 0 1 130px; }
+[data-plg="onethu.class-affairs"] .ca-info-item.is-editing { background: var(--surface, #fff); border: 1px solid var(--border, #d0d7de); }
+[data-plg="onethu.class-affairs"] .ca-inline-edit { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-top: 5px; }
+[data-plg="onethu.class-affairs"] .ca-inline-edit .ca-inp { min-width: 0; width: 100%; padding: 4px 7px; font-size: 12.5px; flex: 1 1 100%; }
+[data-plg="onethu.class-affairs"] .ca-inline-edit input[type="date"], [data-plg="onethu.class-affairs"] .ca-inline-edit input[type="time"] { flex: 1 1 100%; width: 100%; }
 [data-plg="onethu.class-affairs"] .ca-inline-chips { display: flex; flex-wrap: wrap; gap: 5px; width: 100%; }
 [data-plg="onethu.class-affairs"] .ca-inline-check { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--text-2, #50504b); }
-[data-plg="onethu.class-affairs"] .ca-inline-ops { display: flex; gap: 5px; align-items: center; }
+[data-plg="onethu.class-affairs"] .ca-inline-ops { display: flex; gap: 5px; align-items: center; margin-top: 2px; flex-wrap: wrap; }
 `;
 
 export default async function activate(ctx) {
