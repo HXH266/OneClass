@@ -1,7 +1,7 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "班务",
-  version: "0.3.23",
+  version: "0.3.24",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
@@ -330,6 +330,16 @@ const CSS = `
 [data-plg="onethu.class-affairs"] details.ca-activity-more { border: 1px solid var(--ca-card-border, var(--border-soft, #e5e7eb)); border-radius: 12px; background: var(--ca-card-bg, #fff); padding: 10px 14px; box-shadow: var(--ca-card-shadow, none); }
 [data-plg="onethu.class-affairs"] details.ca-activity-more > summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--text-1, #212120); font-size: 14px; font-weight: 650; }
 [data-plg="onethu.class-affairs"] .ca-activity-more-body { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+[data-plg="onethu.class-affairs"] .ca-info-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+[data-plg="onethu.class-affairs"] .ca-icon-btn { border: none; background: transparent; color: var(--text-3, #6e7781); cursor: pointer; padding: 1px 4px; border-radius: 5px; font-size: 12px; line-height: 1.2; }
+[data-plg="onethu.class-affairs"] .ca-icon-btn:hover { background: var(--hover, rgba(127,127,127,.1)); color: var(--text-1, #212120); }
+[data-plg="onethu.class-affairs"] .ca-info-item.is-editing { background: var(--surface, #fff); border: 1px solid var(--border, #d0d7de); grid-column: 1 / -1; }
+[data-plg="onethu.class-affairs"] .ca-inline-edit { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 5px; }
+[data-plg="onethu.class-affairs"] .ca-inline-edit .ca-inp { min-width: 120px; padding: 4px 7px; font-size: 12.5px; flex: 1 1 120px; }
+[data-plg="onethu.class-affairs"] .ca-inline-edit input[type="date"], [data-plg="onethu.class-affairs"] .ca-inline-edit input[type="time"] { flex: 0 1 130px; }
+[data-plg="onethu.class-affairs"] .ca-inline-chips { display: flex; flex-wrap: wrap; gap: 5px; width: 100%; }
+[data-plg="onethu.class-affairs"] .ca-inline-check { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--text-2, #50504b); }
+[data-plg="onethu.class-affairs"] .ca-inline-ops { display: flex; gap: 5px; align-items: center; }
 `;
 
 export default async function activate(ctx) {
@@ -393,6 +403,7 @@ export default async function activate(ctx) {
     memberSearch: "",
     memberRoleFilter: "all",
     groupIdProbeDone: false,
+    inlineActivityEdit: null,
   };
 
   const safeGet = (key, fallback = null) => {
@@ -2757,6 +2768,63 @@ export default async function activate(ctx) {
     m.body ? h("div", { class: "ca-body", text: m.body }) : null,
   ), { empty: "暂无共同记忆", action: can("memory.publish") ? btn("发布记忆", () => void run(() => editMemory(null)), { primary: true }) : null });
 
+  const activityInlineBase = (a) => {
+    const date = a.date || (a.start ? String(a.start).slice(0, 10) : todayYmd());
+    const allDay = a.allDay === true;
+    const start = allDay ? "00:00" : (a.start && String(a.start).includes("T") ? String(a.start).slice(11, 16) : "14:00");
+    const end = allDay ? "23:59" : (a.end && String(a.end).includes("T") ? String(a.end).slice(11, 16) : "16:00");
+    return {
+      typeId: a.typeId, title: a.title, date, start, end, allDay,
+      location: a.location || "", organizer: a.organizer || "", status: a.status || "planned",
+      audienceRoles: (a.audience?.roles || []).join(","),
+      participants: a.participants || "", plan: a.plan || "", budget: a.budget || "",
+      signupUrl: a.signupUrl || "", summary: a.summary || "",
+      memoryIds: a.memoryIds || [], resourceIds: a.resourceIds || [],
+    };
+  };
+  const startActivityInlineEdit = (a, key) => {
+    const base = activityInlineBase(a);
+    let draft;
+    if (key === "title") draft = { title: base.title || "" };
+    else if (key === "typeId") draft = { typeId: base.typeId || (state.data?.activityTemplates?.[0]?.id || "other") };
+    else if (key === "time") draft = { date: base.date, start: base.start, end: base.end, allDay: base.allDay };
+    else if (key === "location") draft = { location: base.location };
+    else if (key === "organizer") draft = { organizer: base.organizer };
+    else if (key === "status") draft = { status: base.status };
+    else if (key === "audienceRoles") draft = { audienceRoles: [...(a.audience?.roles || [])] };
+    else return;
+    state.inlineActivityEdit = { id: a.id, key, draft };
+    render();
+  };
+  const saveActivityInlineEdit = async (a) => {
+    const ed = state.inlineActivityEdit;
+    if (!ed || ed.id !== a.id) return;
+    const base = activityInlineBase(a);
+    const d = ed.draft || {};
+    const patch = {};
+    if (ed.key === "title") {
+      const title = String(d.title || "").trim();
+      if (!title) throw new Error("活动名称不能为空");
+      patch.title = title;
+    } else if (ed.key === "typeId") {
+      const tpl = findActivityTemplate(String(d.typeId || base.typeId));
+      patch.typeId = tpl.id; patch.typeLabel = tpl.label; patch.category = tpl.category || "活动";
+    } else if (ed.key === "time") {
+      const date = String(d.date || base.date || todayYmd());
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("日期格式不正确");
+      patch.date = date; patch.start = String(d.start || base.start || "14:00"); patch.end = String(d.end || base.end || "16:00"); patch.allDay = Boolean(d.allDay);
+    } else if (ed.key === "location") patch.location = String(d.location || "").trim();
+    else if (ed.key === "organizer") patch.organizer = String(d.organizer || "").trim();
+    else if (ed.key === "status") patch.status = String(d.status || "planned");
+    else if (ed.key === "audienceRoles") patch.audienceRoles = (d.audienceRoles || []).join(",");
+    else return;
+    const saved = await persistActivity(a, { ...base, ...patch });
+    if (!saved) return;
+    state.inlineActivityEdit = null;
+    state.notice = "基本信息已更新，OneTHU 日程会自动同步显示";
+    await reload();
+  };
+
   const renderActivityDetail = (a) => {
     const ev = state.data.events.find((x) => x.id === a.eventId);
     const linkedTasks = state.data.tasks.filter((t) => t.activityId === a.id);
@@ -2783,7 +2851,6 @@ export default async function activate(ctx) {
           a.category && a.category !== a.typeLabel ? h("span", { class: "ca-tag", text: a.category }) : null,
           h("span", { class: "ca-tag", text: statusLabel }),
           h("div", { class: "ca-card-actions" },
-            can("activity.manage") ? btn("编辑基本信息", () => void run(() => editActivityBasic(a)), { small: true }) : null,
             can("activity.manage") ? btn("删除", () => void run(() => removeActivity(a)), { small: true, danger: true }) : null,
           ),
         ),
@@ -2796,32 +2863,94 @@ export default async function activate(ctx) {
         ) : null,
       ),
       (() => {
-        const roleLabels = (a.audience?.roles || []).map((r) => state.data.roles?.[r]?.label || r);
+        const canEdit = can("activity.manage");
+        const ed = state.inlineActivityEdit && state.inlineActivityEdit.id === a.id ? state.inlineActivityEdit : null;
+        const roleDefs = state.data?.roles || DEFAULT_ROLES;
+        const roleLabels = (a.audience?.roles || []).map((r) => roleDefs[r]?.label || r);
+        const templates = state.data?.activityTemplates?.length ? state.data.activityTemplates : DEFAULT_ACTIVITY_TEMPLATES;
         const timeText = a.start ? (a.allDay ? fmtDate(a.start) : `${fmtDateTime(a.start)} – ${fmtDateTime(a.end)}`) : (a.date ? fmtDate(a.date) : "—");
         const basicItems = [
-          ["活动类型", a.typeLabel || a.category || "—"],
-          ["活动时间", timeText],
-          ["地点", a.location || "—"],
-          ["负责人", a.organizer || "—"],
-          ["当前阶段", statusLabel],
-          ["日程受众", roleLabels.length ? roleLabels.join("、") : "全班"],
-          ["相册目录", albumFolderOf(a)],
-          ["日程识别", "自动同步到 OneTHU 日程"],
+          { key: "title", label: "活动名称", value: a.title || "—" },
+          { key: "typeId", label: "活动类型", value: a.typeLabel || a.category || "—" },
+          { key: "time", label: "活动时间", value: timeText },
+          { key: "location", label: "地点", value: a.location || "—" },
+          { key: "organizer", label: "负责人", value: a.organizer || "—" },
+          { key: "status", label: "当前阶段", value: statusLabel },
+          { key: "audienceRoles", label: "日程受众", value: roleLabels.length ? roleLabels.join("、") : "全班" },
+          { key: "albumFolder", label: "相册目录", value: albumFolderOf(a), readonly: true },
+          { key: "schedule", label: "日程识别", value: "自动同步到 OneTHU 日程", readonly: true },
         ];
+        const updateDraft = (patch) => { if (state.inlineActivityEdit) state.inlineActivityEdit.draft = { ...state.inlineActivityEdit.draft, ...patch }; };
+        const renderInlineEditor = (key) => {
+          const d = ed?.draft || {};
+          const ops = h("div", { class: "ca-inline-ops" },
+            btn("保存", () => void run(() => saveActivityInlineEdit(a)), { small: true, primary: true }),
+            btn("取消", () => { state.inlineActivityEdit = null; render(); }, { small: true }),
+          );
+          if (key === "title") return h("div", { class: "ca-inline-edit" },
+            h("input", { class: "ca-inp", autofocus: "autofocus", value: d.title || "", oninput: (ev) => updateDraft({ title: ev.target.value }), onkeydown: (ev) => { if (ev.key === "Enter") void run(() => saveActivityInlineEdit(a)); if (ev.key === "Escape") { state.inlineActivityEdit = null; render(); } } }),
+            ops);
+          if (key === "typeId") return h("div", { class: "ca-inline-edit" },
+            h("select", { class: "ca-inp", onchange: (ev) => { updateDraft({ typeId: ev.target.value }); render(); } },
+              templates.map((t) => h("option", { value: t.id, selected: String(d.typeId) === String(t.id), text: `${t.label}${t.category ? `（${t.category}）` : ""}` })),
+            ),
+            ops);
+          if (key === "time") return h("div", { class: "ca-inline-edit" },
+            h("input", { class: "ca-inp", type: "date", value: d.date || "", onchange: (ev) => updateDraft({ date: ev.target.value }) }),
+            h("input", { class: "ca-inp", type: "time", value: d.start || "", onchange: (ev) => updateDraft({ start: ev.target.value }) }),
+            h("span", { class: "ca-sub", text: "至" }),
+            h("input", { class: "ca-inp", type: "time", value: d.end || "", onchange: (ev) => updateDraft({ end: ev.target.value }) }),
+            h("label", { class: "ca-inline-check" }, h("input", { type: "checkbox", checked: Boolean(d.allDay), onchange: (ev) => { updateDraft({ allDay: ev.target.checked }); render(); } }), "全天"),
+            ops);
+          if (key === "location") return h("div", { class: "ca-inline-edit" },
+            h("input", { class: "ca-inp", autofocus: "autofocus", placeholder: "地点", value: d.location || "", oninput: (ev) => updateDraft({ location: ev.target.value }), onkeydown: (ev) => { if (ev.key === "Enter") void run(() => saveActivityInlineEdit(a)); if (ev.key === "Escape") { state.inlineActivityEdit = null; render(); } } }),
+            ops);
+          if (key === "organizer") return h("div", { class: "ca-inline-edit" },
+            h("input", { class: "ca-inp", autofocus: "autofocus", placeholder: "负责人", value: d.organizer || "", oninput: (ev) => updateDraft({ organizer: ev.target.value }), onkeydown: (ev) => { if (ev.key === "Enter") void run(() => saveActivityInlineEdit(a)); if (ev.key === "Escape") { state.inlineActivityEdit = null; render(); } } }),
+            ops);
+          if (key === "status") return h("div", { class: "ca-inline-edit" },
+            h("select", { class: "ca-inp", onchange: (ev) => { updateDraft({ status: ev.target.value }); render(); } },
+              [["planned", "筹备中"], ["signup", "报名中"], ["held", "已举办"], ["cancelled", "已取消"]].map(([v, l]) => h("option", { value: v, selected: String(d.status) === v, text: l })),
+            ),
+            ops);
+          if (key === "audienceRoles") return h("div", { class: "ca-inline-edit" },
+            h("div", { class: "ca-inline-chips" }, Object.entries(roleDefs).map(([rk, rv]) => {
+              const active = (d.audienceRoles || []).includes(rk);
+              return h("button", {
+                type: "button", class: `ca-filter-chip${active ? " is-active" : ""}`,
+                onclick: () => {
+                  const cur = d.audienceRoles || [];
+                  updateDraft({ audienceRoles: active ? cur.filter((x) => x !== rk) : [...cur, rk] });
+                  render();
+                },
+                text: rv.label || rk,
+              });
+            })),
+            h("div", { class: "ca-sub", text: "不选任何角色 = 全班可见" }),
+            ops);
+          return null;
+        };
         return h("article", { class: "ca-card ca-basic-info" },
           h("div", { class: "ca-card-head" },
             h("h3", { class: "ca-card-title", text: "基本信息" }),
-            h("div", { class: "ca-card-actions" },
-              can("activity.manage") ? btn("编辑基本信息", () => void run(() => editActivityBasic(a)), { small: true }) : null,
-            ),
+            !canEdit ? null : h("span", { class: "ca-sub", text: "点击条目旁的小铅笔即可编辑" }),
           ),
-          h("div", { class: "ca-info-grid" }, basicItems.map(([k, v]) => h("div", { class: "ca-info-item" },
-            h("span", { class: "ca-info-k", text: k }),
-            h("span", { class: "ca-info-v", text: String(v || "—") }),
-          ))),
+          h("div", { class: "ca-info-grid" }, basicItems.map((item) => {
+            const editing = ed && ed.key === item.key;
+            return h("div", { class: `ca-info-item${editing ? " is-editing" : ""}` },
+              h("div", { class: "ca-info-head" },
+                h("span", { class: "ca-info-k", text: item.label }),
+                (canEdit && !item.readonly) ? h("button", {
+                  class: "ca-icon-btn", type: "button", title: `编辑${item.label}`, "aria-label": `编辑${item.label}`,
+                  onclick: () => startActivityInlineEdit(a, item.key),
+                  text: "✎",
+                }) : null,
+              ),
+              editing ? renderInlineEditor(item.key) : h("span", { class: "ca-info-v", text: String(item.value || "—") }),
+            );
+          })),
         );
-      })(),
-      (() => {
+      })(),      (() => {
         const detailItems = [
           { key: "plan", label: "流程 / 筹备方案", value: a.plan, placeholder: "待补充：活动流程、分工或筹备方案", action: can("activity.manage") ? btn("补充/编辑", () => void run(() => editActivityPlan(a)), { small: true }) : null },
           { key: "participants", label: "参与对象与报名", value: [a.participants, a.signupUrl].filter(Boolean).join("\n"), placeholder: "待补充：参与对象与报名/问卷链接", action: can("activity.manage") ? btn("补充/编辑", () => void run(() => editActivityParticipants(a)), { small: true }) : null },
