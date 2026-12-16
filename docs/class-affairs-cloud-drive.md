@@ -366,7 +366,7 @@ Authorization: Token <token>
   需要服务端校验或签名/加密机制，文件共享存储本身做不到。
 - **换届/交接**：角色变更只编辑对应成员的 `meta/members/<memberId>.json`，并记入可选 `audit/`；
   辅导员/班委换届时同时检查云盘群组 admin 权限与资料库所有者归属。
-- **插件内置角色模板**：`onethu.class-affairs` 0.1.0 已读取 `meta/roles.json` 与 `meta/members/`，
+- **插件内置角色模板**：`onethu.oneclass` 0.1.0 已读取 `meta/roles.json` 与 `meta/members/`，
   在页面标题与摘要命令中展示当前身份与角色；后续写入功能按 `capabilities` 门禁。
 
 ### 6.6 活动记录、班委会议与问卷联动
@@ -537,7 +537,7 @@ Authorization: Token <token>
 **方案 B（推荐长期，扩宿主）**：在宿主增加插件日程源/扩展 `cal` API
 
 - 扩展 `cal.add/edit` 支持自定义 UID、重复规则（rrule）、来源标签（如 `"班务"`）、
-  跨天/全天，或增加独立的插件日历源（`source: "plugin:onethu.class-affairs"`），
+  跨天/全天，或增加独立的插件日历源（`source: "plugin:onethu.oneclass"`），
   由宿主日程页直接合并渲染插件事件，不写入 `caldav.local`。
 - 优点：多设备无重复、角色变化即时生效、支持重复规则与分类颜色、避免污染本地日程；
   缺点：需要改 OneTHU 本体并设计源注册/清理协议。
@@ -550,7 +550,7 @@ provider 函数**；插件内部再按需经 `ctx.onethu.cloud.*` 拉云盘文�
 ```js
 // 插件激活时注册（需权限，建议新增如 cal:source；源 id 规范 plugin:<pluginId>:<sourceId>）
 ctx.registerCalendarSource?.({
-  id: "class",                 // → plugin:onethu.class-affairs:class
+  id: "class",                 // → plugin:onethu.oneclass:class
   title: "班级日程",
   color: "#...",               // 可选，宿主日程页来源配色
   // 快速返回快照：只读内存/本地缓存并展开到范围内，不阻塞 UI

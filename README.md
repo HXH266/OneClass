@@ -1,4 +1,4 @@
-# OneClass（OneTHU 班务插件，id: onethu.class-affairs）
+# OneClass（OneTHU 班务插件，id: onethu.oneclass）
 
 基于清华云盘群组资料库的班级班务插件。当前版本 **0.4.14**。
 

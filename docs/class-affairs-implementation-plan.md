@@ -161,10 +161,10 @@
         首次出现自动补停靠（参照 `AUTO_DOCK` 的 `added` 机制）
       - `MobileFeatureNavigation.tsx`：移动端功能列表出现「班级」入口
       - `PracticalFeatures.tsx` / `FreeBoard.tsx` / `navigation.ts` 的目录与快捷入口：可搜索/可放置
-      - 顶栏页签（`TabStrip`）保持自动打开或由 `openTab("plugin:onethu.class-affairs:main")` 打开
+      - 顶栏页签（`TabStrip`）保持自动打开或由 `openTab("plugin:onethu.oneclass:main")` 打开
 - [ ] 备选简单方案：在宿主内置一个 `class` 一级页并在 `renderPage` 中挂载班务插件页；耦合较高，不作为首选
 - [ ] 插件侧：`ctx.registerTab({ id: "main", title: "班级", iconSvg, primary: true })`；
-      视需要再加 `nav` 权限，用于深链跳转 `plugin:onethu.class-affairs:main`
+      视需要再加 `nav` 权限，用于深链跳转 `plugin:onethu.oneclass:main`
 - [ ] 验收：桌面首页程序坞/移动端功能列表/功能目录搜索均出现「班级」一级入口，
       打开后渲染班务页；插件停用/卸载时入口自动消失
 

@@ -17,7 +17,7 @@ OneTHU 宿主
   ├─ 云盘 API 扩展（账号/资料库/目录/文件/群组/共享）
   └─ 插件权限门禁（cloud:read/write、storage、ui、css、cal:source、nav…）
           │
-班务插件（onethu.class-affairs）
+班务插件（onethu.oneclass）
   ├─ 领域模块：公告 / 日程 / 任务 / 资料 / 记忆 / 活动 / 会议 / 问卷外链
   ├─ 角色与身份：cloud.account() + meta/members + meta/roles
   ├─ 本地缓存/同步：revision 基线、冲突提示、离线缓存
@@ -117,7 +117,7 @@ OneTHU 宿主
    - `registerTab` 增加 `primary/order`
    - 宿主统一合并静态 `NAV` + primary 插件页
    - 接入首页程序坞、移动端功能列表、功能目录/搜索、白板放置
-   - 插件页以 `plugin:onethu.class-affairs:main` 作为「班级」入口
+   - 插件页以 `plugin:onethu.oneclass:main` 作为「班级」入口
 3. **插件日历源协议**（方案 B）
 4. 资料库文件上传/字节读取等补充
 5. 可选：给 `cal` API 增加重复规则/自定义 UID
