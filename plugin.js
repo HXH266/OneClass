@@ -1,7 +1,7 @@
 export const manifest = {
   id: "onethu.class-affairs",
   name: "OneClass",
-  version: "0.4.13",
+  version: "0.4.14",
   author: "HXH266",
   description: "基于清华云盘群组资料库的班级班务：总览班级卡片、公告、活动（清华班团模板/自动建日程与相册）、日程、班委会、相册、资料库、共同记忆与成员角色，支持按角色注入 OneTHU 日历。",
   permissions: ["cloud:read", "cloud:write", "storage", "ui", "css", "cal:source"],
@@ -1868,7 +1868,7 @@ export default async function activate(ctx) {
     activityDetailId: null,
     calendarView: "week",
     calendarAnchor: "",
-    calendarTermIdx: 0,
+    calendarTermIdx: -1,
     memberSearch: "",
     memberRoleFilter: "all",
     groupIdProbeDone: false,
@@ -2651,14 +2651,49 @@ export default async function activate(ctx) {
   };
   const addLocalDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
   const WEEKDAY_SHORT = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+  // 未配置学期校历（calendar/terms）时，按学期标识与参考日期推算第一周周一，
+  // 避免把「本周」当成第 1 周导致周次永远显示为第 1 周。
+  const inferTermStartMonday = (termId, refDate) => {
+    const td = refDate || new Date();
+    let year = null, half = null;
+    const m = /^(\d{4})-(\d{4})-([12])$/.exec(String(termId || "").trim());
+    if (m) {
+      year = Number(m[1]);
+      half = Number(m[3]);
+      if (half === 2) year += 1; // 春季学期在学年第二年的 2-7 月
+    } else {
+      const y = td.getFullYear(), mo = td.getMonth() + 1;
+      if (mo >= 8) { year = y; half = 1; }
+      else if (mo === 1) { year = y - 1; half = 1; }
+      else { year = y; half = 2; }
+    }
+    if (half === 1) {
+      // 秋季学期：9 月的第二个星期一
+      const sep1 = new Date(year, 8, 1);
+      const firstMonday = addLocalDays(sep1, (8 - sep1.getDay()) % 7);
+      return addLocalDays(firstMonday, 7);
+    }
+    // 春季学期：2 月 17 日（含）之后的第一个星期一
+    const feb17 = new Date(year, 1, 17);
+    return addLocalDays(feb17, (8 - feb17.getDay()) % 7);
+  };
+  const resolveEffectiveTerms = (refYmd) => {
+    const configured = (state.data?.terms || []).filter((t) => t && parseLocalYmd(t.firstWeekMonday));
+    if (configured.length) return configured.slice().sort((a, b) => String(a.firstWeekMonday).localeCompare(String(b.firstWeekMonday)));
+    const td = parseLocalYmd(refYmd) || new Date();
+    const classTermId = String(state.data?.classInfo?.currentTermId || "").trim();
+    const monday = inferTermStartMonday(classTermId, td);
+    return [{
+      termId: classTermId || "default",
+      name: "本学期",
+      firstWeekMonday: ymdFromLocalDate(monday),
+      totalWeeks: 20, holidays: [], makeupDays: [], examWeeks: [],
+      inferred: true,
+    }];
+  };
   const buildWeekCalendars = () => {
     const today = todayYmd();
-    let terms = (state.data?.terms || []).slice();
-    if (!terms.length) {
-      const td = parseLocalYmd(today) || new Date();
-      const monday = addLocalDays(td, -((td.getDay() + 6) % 7));
-      terms = [{ termId: "default", name: "本学期", firstWeekMonday: ymdFromLocalDate(monday), totalWeeks: 16, holidays: [], makeupDays: [], examWeeks: [16] }];
-    }
+    const terms = resolveEffectiveTerms(today);
     const classTermId = state.data?.classInfo?.currentTermId;
     const ordered = terms.slice().sort((a, b) => {
       const ac = a.termId === classTermId ? 0 : 1;
@@ -3937,14 +3972,19 @@ export default async function activate(ctx) {
   };
 
   const weekNumberForYmd = (dateStr) => {
-    const terms = state.data?.terms || [];
+    const terms = resolveEffectiveTerms(todayYmd());
     const classTermId = state.data?.classInfo?.currentTermId;
-    const target = new Date(`${dateStr}T00:00:00`).getTime();
+    const target = parseLocalYmd(dateStr)?.getTime();
     if (!Number.isFinite(target)) return null;
-    const covering = terms.find((t) => t.firstWeekMonday && target >= new Date(`${t.firstWeekMonday}T00:00:00`).getTime());
-    const term = terms.find((t) => t.termId === classTermId && (!covering || t === covering)) || covering || terms.find((t) => t.termId === classTermId) || terms[0];
+    // 取开始日期不晚于目标日期的最近一个学期（terms 已按 firstWeekMonday 升序）
+    let covering = null;
+    for (const t of terms) {
+      const startMs = parseLocalYmd(t.firstWeekMonday)?.getTime();
+      if (Number.isFinite(startMs) && startMs <= target) covering = t;
+    }
+    const term = covering || terms.find((t) => t.termId === classTermId) || terms[0];
     if (!term?.firstWeekMonday) return null;
-    const startMs = new Date(`${term.firstWeekMonday}T00:00:00`).getTime();
+    const startMs = parseLocalYmd(term.firstWeekMonday)?.getTime();
     const days = Math.floor((target - startMs) / 86400000);
     if (!Number.isFinite(days) || days < 0) return null;
     const week = Math.floor(days / 7) + 1;
@@ -4809,15 +4849,65 @@ export default async function activate(ctx) {
     );
   };
 
+  const editTermCalendar = async () => {
+    if (!can("calendar.manage")) throw new Error("当前身份没有管理日程权限（calendar.manage）");
+    const configured = state.data?.terms || [];
+    const curId = String(state.data?.classInfo?.currentTermId || "").trim();
+    const existing = configured.find((t) => t.termId === curId) || configured[0] || null;
+    const todayStr = todayYmd();
+    const inferredStart = ymdFromLocalDate(inferTermStartMonday(curId, parseLocalYmd(todayStr) || new Date()));
+    const fallbackId = curId || `${new Date().getFullYear()}-${new Date().getFullYear() + 1}-1`;
+    const f = await askForm("设置学期校历", [
+      { key: "termId", label: "学期标识（如 2026-2027-1）", required: true, default: existing && existing.termId !== "default" ? existing.termId : fallbackId },
+      { key: "name", label: "学期名称（可选）", default: existing?.name && existing.name !== "本学期" ? existing.name : "" },
+      { key: "firstWeekMonday", label: "第一周周一（开学第一周的星期一）", kind: "date", required: true, default: existing?.firstWeekMonday || inferredStart },
+      { key: "totalWeeks", label: "教学周数", default: String(existing?.totalWeeks || 16) },
+      { key: "examWeeks", label: "考试周（逗号分隔，可留空）", default: (existing?.examWeeks || []).join(",") },
+    ]);
+    if (!f) return;
+    const termId = String(f.termId || "").trim();
+    if (!/^[A-Za-z0-9._-]+$/.test(termId)) throw new Error("学期标识仅支持字母、数字、点、下划线和连字符");
+    const picked = parseLocalYmd(String(f.firstWeekMonday || "").slice(0, 10));
+    if (!picked) throw new Error("请选择第一周周一");
+    const firstWeekMonday = ymdOfDate(mondayOfDate(picked)); // 规范到所在周的星期一
+    const totalWeeks = Math.max(1, Math.min(30, Math.round(Number(f.totalWeeks) || 16)));
+    const examWeeks = String(f.examWeeks || "").split(/[,，\s]+/).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= totalWeeks);
+    const obj = {
+      termId,
+      name: String(f.name || "").trim() || termId,
+      firstWeekMonday,
+      totalWeeks,
+      holidays: Array.isArray(existing?.holidays) ? existing.holidays : [],
+      makeupDays: Array.isArray(existing?.makeupDays) ? existing.makeupDays : [],
+      examWeeks,
+    };
+    await writeRecord("calendar/terms", `${termId}.json`, JSON.stringify(obj, null, 2));
+    if (curId !== termId && (!curId || !configured.some((t) => t.termId === curId))) {
+      await writeClassInfo({ currentTermId: termId });
+    }
+    state.notice = `学期校历已保存：${obj.name} 第一周从 ${firstWeekMonday} 开始，共 ${totalWeeks} 周`;
+    await reload();
+  };
   const renderCalendar = () => {
     if (!state.calendarView) state.calendarView = "week";
     if (!state.calendarAnchor) state.calendarAnchor = todayYmd();
     const items = collectScheduleItems();
     const byDay = groupItemsByDay(items);
     const todayStr = todayYmd();
-    const terms = state.data?.terms || [];
+    const terms = resolveEffectiveTerms(todayStr);
     const currentTermId = state.data?.classInfo?.currentTermId || "";
-    if (state.calendarTermIdx >= terms.length) state.calendarTermIdx = Math.max(0, terms.findIndex((t) => t.termId === currentTermId));
+    const todayMs = parseLocalYmd(todayStr)?.getTime();
+    const termContainsToday = (t) => {
+      const s = parseLocalYmd(t.firstWeekMonday)?.getTime();
+      const span = Math.max(1, Number(t.totalWeeks) || 16) * 7 * 86400000;
+      return Number.isFinite(s) && Number.isFinite(todayMs) && todayMs >= s && todayMs < s + span;
+    };
+    if (state.calendarTermIdx < 0 || state.calendarTermIdx >= terms.length) {
+      let idx = terms.findIndex(termContainsToday);
+      if (idx < 0) idx = terms.findIndex((t) => t.termId === currentTermId);
+      if (idx < 0) idx = terms.length - 1;
+      state.calendarTermIdx = Math.max(0, idx);
+    }
     const activeTerm = terms[state.calendarTermIdx] || null;
     const setView = (v) => { state.calendarView = v; render(); };
     const shiftPeriod = (dir) => {
@@ -4828,7 +4918,13 @@ export default async function activate(ctx) {
       }
       render();
     };
-    const goToday = () => { state.calendarAnchor = todayYmd(); const idx = terms.findIndex((t) => t.termId === currentTermId); if (idx >= 0) state.calendarTermIdx = idx; render(); };
+    const goToday = () => {
+      state.calendarAnchor = todayYmd();
+      let idx = terms.findIndex(termContainsToday);
+      if (idx < 0) idx = terms.findIndex((t) => t.termId === currentTermId);
+      if (idx >= 0) state.calendarTermIdx = idx;
+      render();
+    };
     let rangeLabel = "";
     let gridEl;
     if (state.calendarView === "week") {
@@ -4849,7 +4945,7 @@ export default async function activate(ctx) {
       }
       const holidays = new Set(term?.holidays || []);
       const examWeeks = new Set(term?.examWeeks || []);
-      rangeLabel = term ? `${term.name || term.termId}（${term.firstWeekMonday || ymdOfDate(startDate)} 起 ${totalWeeks} 周）` : `本学期（${ymdOfDate(startDate)} 起 ${totalWeeks} 周）`;
+      rangeLabel = term ? `${term.name || term.termId}（${term.firstWeekMonday || ymdOfDate(startDate)} 起 ${totalWeeks} 周${term.inferred ? " · 自动推算" : ""}）` : `本学期（${ymdOfDate(startDate)} 起 ${totalWeeks} 周）`;
       const cells = [
         h("div", { class: "ca-cal-shead", text: "" }),
         ...WEEKDAY_NAMES.map((w) => h("div", { class: "ca-cal-shead", text: w })),
@@ -4887,6 +4983,7 @@ export default async function activate(ctx) {
         btn("下一" + (state.calendarView === "week" ? "周" : "学期") + " ›", () => shiftPeriod(1), { small: true }),
         h("span", { class: "ca-cal-range", text: rangeLabel }),
         termSelect,
+        can("calendar.manage") ? btn("设置学期校历", () => void run(editTermCalendar), { small: true }) : null,
         can("calendar.manage") ? btn("新建独立日程", () => void run(() => editEvent(null)), { small: true, primary: true }) : null,
       ),
       h("div", { class: "ca-banner", text: "活动、班委会会自动识别为班级日程（按角色可见），并同步到 OneTHU 日程页的「班级日程」来源。点击日程可查看详情。" }),
